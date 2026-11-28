@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT — RichLaughter4 (RL4)
 
 > Исчерпывающий технический справочник для ИИ-ассистентов и разработчиков.
-> Дата актуализации: 25.11.2026. Репозиторий: `E:\Dev\exchange\RichLaughter4` (Python 3.11, Windows).
+> Дата актуализации: 28.11.2026. Репозиторий: `E:\Dev\exchange\RichLaughter4` (Python 3.11, Windows).
 
 ---
 
@@ -14,10 +14,12 @@ RL4 — фреймворк внутридневной алготрейдинго
 - **testing/** — исторические тестеры (симулятор исполнения с комиссиями, стопами, усреднением).
 - **for_strategies/** — библиотека индикаторов (`add_*`-функции над pandas DataFrame).
 - **optimization/** — Optuna-оптимизация параметров стратегий.
+- **evolution/** — нейроэволюция нейросетевых стратегий (`Evolutionist4`, §10.4); лучшие модели в `evolution/saved_models/`.
+- **rl/** — RL-контур: торговая среда + DQN/Double DQN агент (§10.5); модели в `rl/saved_models/`.
 - **loaders/** — загрузка свечей MOEX ISS.
 - **startCS.py** — PyQt5 GUI-лаунчер боевого робота.
 
-Историческая справка: до 23.11.2026 боевой контур был `traders/VT/` (клик-робот, управлял терминалом CScalp эмуляцией мыши — отсюда легаси-классы `OrderCords`/`OrderManager` и зависимости-«автокликеры»). Сейчас удалён; боевой контур — `traders/cscalp_sdk_trader/` через HTTP SDK. Параллельно шёл рефакторинг имён `*EG` → `*TE` (см. §13 «Известные проблемы»).
+Историческая справка: до 23.11.2026 боевой контур был `traders/VT/` (клик-робот, управлял терминалом CScalp эмуляцией мыши — отсюда легаси-классы `OrderCords`/`OrderManager` и зависимости-«автокликеры»). Сейчас удалён; боевой контур — `traders/cscalp_sdk_trader/` через HTTP SDK. Рефакторинг имён `*EG` → `*TE` завершён 28.11.2026 (см. §13). Справочник индикаторов — `INDICATORS_CHEATSHEET.md`.
 
 ---
 
@@ -62,18 +64,37 @@ utils/metrics/equity_metrics.py → словарь метрик; utils/drawing/c
 
 ### 2.3 Оптимизационный контур
 
+Одна нога:
 ```
-optimization/optuna_grops/{main,best,exp,spread,window,bad,archive}_groups.py   (группы стратегий + диапазоны параметров)
+optimization/optuna_grops/{main,exp,spread,archive}_groups.py  (группы стратегий + диапазоны параметров)
         │ group__optuna_optimization.py
         ▼
 optimization/OptimizatorOptuna.py  (optuna, multiprocessing по тикерам)
-        │  → _test_results/optuna/<strategy>/<ticker>/<ticker>_<strategy>.xlsx (лист total)
+        │  → _test_results/optuna/<strategy>/<ticker>/<ticker>_<strategy>.xlsx
         ▼
-post_optuna_test_auto.py (WindowTester: оконная перепроверка топ-параметров) → _test_results/post_optuna_results/*.xlsx
-utils/processing_result/{best_in_optuna_test, best_in_post_optuna}.py → агрегированные xlsx (ranked/ws_name_agg/ws_type_agg)
+utils/processing_result/best_in_optuna_test.py → total_optuna.xlsx (total/ranked/ws_name_agg/ws_type_agg)
 ```
 
-⚠️ Этот контур в данный момент сломан переименованием EG→TE (см. §13).
+Пары/портфель:
+```
+optimization/pair_groups/pmain_groups.py        (парные стратегии; диапазоны после symbol2, ценовые маркеры '*low_price' и т.п.)
+        │ group__pair_optuna_optimization.py    (пары TATN/TATNP, SBER/SBERP, RTKM/RTKMP)
+        ▼
+optimization/PairOptimizatorOptuna.py  (optuna, multiprocessing по парам; PairTETrader)
+        │  → _test_results/pair_optuna/<strategy>/<pair>/<pair>_<strategy>.xlsx (+png)
+        ▼
+utils/processing_result/best_in_pair_optuna_test.py → total_pair_optuna.xlsx
+        (total/ranked/ws_name_agg/pair_agg/fee_agg; лучшие графики → best_images/<PAIR>/)
+```
+
+Нейроэволюция / RL (см. §10.4, §10.5):
+```
+run_evolution.py (корень)  → evolution/EvolutionistTE → evolution/saved_models/<run>/  → STENN_EVOLUTION
+train_rl.py      (корень)  → rl/DQNAgent + TradeEnvDQN → rl/saved_models/<run>/         → STERL_DQN
+```
+
+Массовые прогоны живых данных: `today_test.py` / `current_test.py` — загрузка свежих свечей →
+`CheckTETrader` по конфигам `bot_on_ticker`.
 
 ---
 
@@ -94,7 +115,7 @@ BaseTE(symbol='Test', price_step=None, mode=None, stop=None, take=None, **kwargs
 | `CSTrader._init_connections_and_strategies` | `te_cls(ticker, step, mode, *params)`, где `params = (stop, take, *strategy_params)` из записи `bot_on_ticker` |
 | `CheckTETrader.__init__` | `cls(self.symbol, self.price_step, mode, *params)`, где `params = ws[1]` — второй элемент кортежа `ws = (Class, (stop, take, *strategy_params), mode)` |
 | `PairTETrader.__init__` | `cls(main_symbol, main_price_step, mode, *params)` |
-| `OptimizatorOptuna.objective` | `cls(symbol, price_step, 1, None, sl_value, tp_value, *params)` ⚠️ см. §13 (сдвиг аргументов) |
+| `OptimizatorOptuna.objective` | `cls(symbol, price_step, None, sl_value, tp_value, *params)` (строгий контракт BaseTE — фикс от 28.11.2026) |
 
 Конкретные стратегии объявляют свои параметры как именованные kwargs после `take` и хранят их как `self.<param>` (напр. `self.period`). Наличие атрибутов с подстрокой `period` важно: `add_slice_df` ищет максимальный числовой атрибут с `period` в имени для длины прогрева.
 
@@ -330,8 +351,8 @@ action (str | int/float | dict | List[OrderCords] | None)
 
 ### 6.3 Точки входа тестов и константы
 
-- **`testing/test_constants.py`**: `PATH_DF` (тестовый parquet ALRS 5m), `WINDOW=80`, `MAIN_FEE=0.0002`, `DAYS_MODE=(3,5,6)` (пропуск чт/сб/вс), `DAYS_MODE_HT=(5,6)`, `SLIP_STOP_DELTA=1`.
-- **`history_test.py`** — ручной тест одной стратегии: загрузка parquet → `CheckTETrader` → `check_strategy_window2()` → статистика → график → `check_strategy_window()` → сравнение.
+- **`testing/test_constants.py`**: `PATH_DF` (тестовый parquet ALRS 5m), `WINDOW=200`, `MAIN_FEE=0.0002`, `DAYS_MODE=(3,5,6)` (пропуск чт/сб/вс), `DAYS_MODE_HT=(5,6)`, `SLIP_STOP_DELTA=1`.
+- **`history_test.py`** — ручной тест одной стратегии: загрузка parquet → `CheckTETrader` → `check_strategy_faster()` → статистика → график (опционально сравнение с `check_strategy_window()` — PnL и число сделок должны совпасть, §11.1 п.9).
 - **`history_pair_test.py`** — ручной тест парных стратегий (TATN/TATNP): `UTEP1_SPARTACUS` faster+window через `PairTETrader`; `close_on_time=False` в шапке.
 
 ---
@@ -339,6 +360,8 @@ action (str | int/float | dict | List[OrderCords] | None)
 ## 7. Библиотека индикаторов (`for_strategies/`)
 
 **Конвенции**: `add_*(df, ...)` **мутируют df на месте** (создают колонки) и возвращают df — цепочки вида `df = add_rsi(add_bollinger(df, ...), ...)`. Периоды передаются именованными параметрами. Каузальность: функции должны использовать только текущие и прошлые строки (rolling со shift, где нужно). Функции `get_*` / `_`-префиксованные — возвращают значения, df не мутируют.
+
+> 📑 Полный каталог всех функций (сигнатуры, колонки, каузальность) — **`INDICATORS_CHEATSHEET.md`** в корне репозитория. Таблица ниже — обзор по модулям.
 
 | Модуль | Содержимое (ключевое) |
 |---|---|
@@ -384,19 +407,39 @@ action (str | int/float | dict | List[OrderCords] | None)
 | `utils/drawing/chart.py` | `draw_hb_chart_fast(df)` (быстрый high-low график), `draw_bars_chart(df)`, `draw_bars_chart_wo_vol(df, ax)` |
 | `utils/drawing/indicators.py` | `draw_wzp(df)` — ломаная зигзага по колонкам `wzpN`/`idx_wzpN` |
 | `utils/processing_result/best_in_optuna_test.py` | Скрипт: агрегация результатов Optuna (`_test_results/optuna/**.xlsx`) в `total_optuna.xlsx` (total/ranked/ws_name_agg/ws_type_agg) |
-| `utils/processing_result/best_in_post_optuna.py` | Скрипт: агрегация пост-оптимизационных результатов в `total_post_optuna_aggregated.xlsx` (6 листов) |
+| `utils/processing_result/best_in_pair_optuna_test.py` | Скрипт: `build_pair_optuna_summary()` — агрегация результатов парной Optuna (`_test_results/pair_optuna/**.xlsx`) в `total_pair_optuna.xlsx` (total/ranked/ws_name_agg/pair_agg/fee_agg); лучшие png → `best_images/<PAIR>/` |
 | `loaders/ApiMoexLoader.py` | `ApiMoexLoader(symbol, board='TQBR', ...)`: `load_data(start, end, timeframe)` (apimoex → свечи MOEX ISS; tf: 1/10/60/24/7/31), `processing_df` (rename `begin→ms`, `value→vol_coin`, direction/middle/x, hour/minute/weekday), `save_df(...)` → parquet/csv в `_data_for_tests/data_from_moex` |
 
 ---
 
 ## 9. Оптимизация (`optimization/`)
 
-- **`OptimizatorOptuna.py`** — класс `OptimizatorOptuna(test_folder='_data_for_tests/data_small', fee, max_period=55, close_on_time, close_map, bottom_limit=100, top_limit=1000, n_trials, n_jobs, sl_min_pct...tp_max_pct, use_window_test, window_size=60, normalization=True, metric='total_fee_per', days_mode, slip_slope_delta, use_stop=0, use_take=0)`.
-  - `param_options` — опции по каждому параметру: `(min, max, step)` → suggest_int/float; `(min, max)` → шаг 1; кортеж/список значений → suggest_categorical.
-  - SL/TP: `use_stop`: `1` → всегда оптимизируется, `-1` → None, `0` → сначала categorical. Пересчёт % → шаги цены через `trader.price_step_per`.
-  - На триал: создание стратегии → `trader.ws = strategy; reload_data()` → `check_strategy_faster` (или `check_strategy_window`) → `process_old_type_result()`; количество сделок вне `[bottom_limit, top_limit]` → `TrialPruned()`. Часть метрик — минимизируемые (`metric_sign=-1`), study всегда maximize.
-  - Результаты: `_test_results/optuna/<strategy>/<ticker>/<ticker>_<strategy>.xlsx`; multiprocessing `Pool` по тикерам; `optimize_multiple_groups(groups)`.
-- **`optuna_grops/`** (каталог с опечаткой): `opt_params.py` — глобальные границы (`min_period=5, max_period=70, max_percent_threshold=0.5, ...`); `main_groups.py` — активная группа (~20 конфигов, параметры вида `(min,max,step)`/категории каналов `"DC","VG","BB","VC","WC","SC"` и видов «педалей»); `best/exp/spread/window/bad/archive_groups.py` — прочие группы. ⚠️ Все импортируют `strategies.all_egs` и используют `PEG*/UEG*/SEG*/VEG*` имена (см. §13).
+### 9.1 Одна нога — `OptimizatorOptuna.py`
+
+Класс `OptimizatorOptuna(test_folder, main_folder='_test_results/optuna', fee=0.001, max_period=55, close_on_time, close_map, bottom_limit=100, top_limit=1000, n_trials=100, n_jobs=1, need_plot, save_cores, sl_min_pct=0.1, sl_max_pct=0.5, tp_min_pct=0.1, tp_max_pct=1.0, use_window_test=False, window_size=60, normalization=True, metric='total_fee_per', days_mode, slip_slope_delta=1, use_stop=0, use_take=0, top_n=1)`.
+
+- `param_options` — опции по каждому параметру: `(min, max, step)` → suggest_int/float; `(min, max)` → шаг 1; кортеж/список значений → suggest_categorical.
+- SL/TP: `use_stop`: `1` → всегда оптимизируется, `-1` → None, `0` → сначала categorical. Пересчёт % → шаги цены через `trader.price_step_per`.
+- На триал: `strategy_class(symbol, price_step, None, sl_value, tp_value, *params)` (строгий контракт BaseTE) → `trader.ws = strategy; reload_data()` → `check_strategy_faster` (или `check_strategy_window(normalization=...)`) → `process_old_type_result()`; количество сделок вне `[bottom_limit, top_limit]` → `TrialPruned()`; study maximize.
+- Результаты: `_test_results/optuna/<strategy>/<ticker>/<ticker>_<strategy>.xlsx`; multiprocessing `Pool` по тикерам; `optimize_multiple_groups(groups)`.
+- Группы (`optimization/optuna_grops/`, импортируют `strategies.all_tes`): `opt_params.py` — глобальные границы (`min_period=5, max_period=70, ...`); `main_groups.py` — активная группа (~20 конфигов, параметры `(min,max,step)`/категории каналов `"DC","VG","BB","VC","WC","SC"` и видов «педалей»); `exp/spread/archive_groups.py` — прочие.
+
+### 9.2 Пары/портфель — `PairOptimizatorOptuna.py`
+
+Класс `PairOptimizatorOptuna(test_folder, pairs, main_folder='_test_results/pair_optuna', fee=0.0002, close_on_time, close_map, bottom_limit=20, top_limit=2000, n_trials=100, need_plot, save_cores, window_size=150, use_window_test=False, metric='total_wfee', days_mode, top_n=1)` — Optuna-оптимизатор парных/портфельных стратегий (`LTEP1_SINGULARITY`, `UTEP1_SPARTACUS`, `UTEP2_PROMETHEUS`) на `PairTETrader`.
+
+- `pairs` — список `[(s1, s2, {'s1': 1, 's2': 1}), ...]` (третий элемент — множители лотов, опционален).
+- Трейдеры грузятся один раз (`load_pair_traders`), файлы тикеров ищутся по маске `<ticker>_*.parquet|csv` в `test_folder`.
+- Стратегия создаётся как `strategy_class(s1, main_price_step, None, s2, *params)` — параметры после `symbol2`.
+- **Ценовые маркеры** в `param_options` (для грид-параметров `LTEP1_*`): `('*low_price',)` / `('*high_price',)` / `('*subbuf_price',)` / `('*overbuf_price',)` — диапазон подбирается относительно min/max цен `s1` (шаг ≥ `price_step`, значение округляется к шагу цены).
+- Фильтр сделок `[bottom_limit, top_limit]` → `TrialPruned()`; кэш кривых эквити топ-триалов; результат — `pair = '<s1>_<s2>'`, `ws` — готовая строка для вставки в `history_pair_test.py`.
+- `optimize_pair_strategy((Class, param_options), n_trials)` — Pool по парам.
+- Группа: `optimization/pair_groups/pmain_groups.py` (`pair_group`); точка входа — `group__pair_optuna_optimization.py` (пары TATN/TATNP, SBER/SBERP, RTKM/RTKMP; `window_size=201` — больше максимального окна стратегий).
+- Агрегация: `utils/processing_result/best_in_pair_optuna_test.py` (`build_pair_optuna_summary`) → `_test_results/pair_optuna/total_pair_optuna.xlsx` (листы `total/ranked/ws_name_agg/pair_agg/fee_agg`), лучшие png → `best_images/<PAIR>/`.
+
+### 9.3 Нейроэволюция и RL
+
+`run_evolution.py` / `train_rl.py` (обе точки входа — в корне репозитория) — см. §10.4 и §10.5.
 
 ---
 
@@ -438,6 +481,8 @@ action (str | int/float | dict | List[OrderCords] | None)
 | `UTEs/UTE10_ai.py` (7) | SMC/зональные (zai_smc + adx/chop/fdi): `UTE10_FVGRETEST` (ретест середины FVG по импульсу, выход при перекрытии зоны), `UTE10_LIQSWEEP` (реверс после sweep за подтверждённый свинг), `UTE10_ORDERBLOCK` (отскок от OB с подтверждением свечи), `UTE10_PREMDISCOUNT` (возврат к равновесию из глубокой Discount/Premium), `UTE10_SWINGBREAK` (BOS-кроссовер за swing_last при adx/fdi-режиме), `UTE10_FALCONPRO` (UTE4_FALCON2 + adx-тренд + pd_pos-зона + выход на середине канала — автор просил тренд-версию), `UTE10_SHERIFFPRO` (UTE6_SHERIFF + режим chop: GGD только в боковике и правильной pd-зоне, пробои только в тренде) | SMC/зональные |
 | `STEs/STE_CA1_9.py` (5) | `STE1_LITE`, `STE2/_FAST/_ULTRA`, `STE3_FORCE` (stair/ema/detach/adx + BB) | Канальные ступени |
 | `STEs/STE_ML10_19.py` (5) | `STEML2_NEWAVE/_TUNNELER/_SID/_TRENDWAVE` (segmented LR / similar pattern / LR window), `STEML2b_RAPTOR` (обучение sklearn DecisionTreeClassifier прямо в preprocessing, predict → `signal`) | ML |
+| `STEs/STE_NN.py` (1) | `STENN_EVOLUTION` — нейросеть (torch, MLP/LSTM), обученная нейроэволюцией `evolution/`; чекпоинт из `evolution/saved_models/` (параметр `model_path`), признаки — каузальный конвейер `evolution/features.py` (14 rolling-признаков + опционально `pos` ∈ {−1,0,1}); входы через пороги `enter_thr/exit_thr` (гистерезис + подавление повторов) | Нейроэволюция (§10.4) |
+| `STEs/STE_RL.py` (1) | `STERL_DQN` — greedy-инференс DQN-агента `rl/` (чекпоинт из `rl/saved_models/`, параметр `model_path`); состояние — 14 каузальных признаков + `pos` + нереализованная `delta` (шаги цены, `delta_scale=50`); действия `'open_long'/'open_short'/'close_all'/None`, подавление повторов | RL (§10.5) |
 | `VTEs/VTE1.py` (4) | `VTE1_MERCURY/_VENUS/_EARTH/_MOON` — большие диспетчеры по `pattern18` с уровнями bzp*/zp* и стопами ssl/lsl | Pattern18-диспетчеры |
 | `PAIRTEs/PLTE1.py` (1) | `LTEP1_SINGULARITY` (грид-хедж по ценам, dict-позиции, fast_mode/idx) | Парные |
 | `PAIRTEs/PUTE1.py` (2) | `UTEP1_SPARTACUS` (desc = % расхождение пары, funding-правило), `UTEP2_PROMETHEUS` (многоуровневый грид desc) — dict-позиции, fast_mode/idx | Парные |
@@ -450,14 +495,49 @@ action (str | int/float | dict | List[OrderCords] | None)
 |---|---|
 | `__docs/possible_actions.py` | Справочник допустимых строковых action |
 | `__docs/` (xlsx/txt) | RoadMap, fee_prop, trade_data — человеческие документы |
-| `__bats/*.bat` | Лаунчеры: `startCS.bat`, `group_optuna.bat`, `pos_optuna_test.bat` |
+| `__bats/*.bat` | Лаунчеры: `startCS.bat`, `group_optuna.bat`, `pos_optuna_test.bat` (⚠️ висячий: скрипт `post_optuna_test_auto.py` удалён) |
 | `archive/sample_use.py` | Пример работы с `CscalpClient` (подписка, candles, buy_limit) |
 | `compare_charts.py` | Интерактивная визуализация окна баров с индикаторами |
 | `compare_df.py` / `compare_files.py` | Сравнение значений индикаторов/CSV между прогонами (верификация каузальности) |
 | `some_downloads.py` | Массовая загрузка 1m-свечей MOEX (~36 тикеров, 30 дней) |
 | `work_on_indicators.py` / `_visual.py` | Песочница индикаторов |
 | `test.py` | Проверка живого SDK-сервера: GET `/debug-cluster-type` |
-| `current_test.py` / `today_test.py` / `post_optuna_test_auto.py` / `group__optuna_optimization.py` | Массовые прогоны и оптимизация (⚠️ битые импорты, §13) |
+| `INDICATORS_CHEATSHEET.md` | Полный каталог функций `for_strategies/`: сигнатуры, колонки, каузальность (§7) |
+| `run_evolution.py` / `train_rl.py` (корень) | Точки входа нейроэволюции / RL-обучения (§10.4, §10.5) |
+
+### 10.4 Нейроэволюция (`evolution/`)
+
+Порт нейроэволюции из удалённого справочного проекта `_old_ai_ref/` (`Evolutionist4` + `NLSNN1`/`NLSNN1_LSTM` + utils) под контракты RL4.
+
+| Модуль | Содержимое |
+|---|---|
+| `evolution/nn_models.py` | `NLSNN1` (MLP), `NLSNN1_LSTM` (LSTM+attention; вход `[batch, seq_len, features]`), `build_model`, `transfer_weights` (перенос весов при мутации структуры), `is_lstm_model`. Выход сети — логиты 5 действий `EVOLUTION_ACTIONS = (None, 'open_long', 'open_short', 'close_long', 'close_short')` |
+| `evolution/features.py` | `FeatureConfig` (frozen dataclass; периоды + `use_pos` + `warmup`), `build_features(df, cfg)` — 14 строго каузальных признаков (`ev_*`: ret/body/close_pos/Donchian-pos + `rsi`, `aroon_*`, `vtx_diff`, `cmf_value`, `tr2_*`, `rz_value`, `rvol_z` из classic/zai_*), `get_feature_vector` / `get_feature_sequence` (+`normalize_sequence` для LSTM) — признаки округляются до 6 знаков (гашение float-шума rolling, §11.1 п.9) |
+| `evolution/save_load.py` | `save_neural_weights` / `load_neural_weights` (torch-чекпоинт: state_dict + архитектура + `metadata['feature_cfg']` + рядом `*_info.json`) — конфиг признаков едет вместе с весами |
+| `evolution/evolutionist.py` | `EvolutionistTE` — порт `Evolutionist4`: популяция → оценка (`CheckTETrader.check_strategy_faster` (default) или `check_strategy_window`, `kind_test=0/1`) + `process_old_type_result()` → fitness = `total_fee_per`/`total_abs_fee` − `dd_penalty` × `max_dropdown`% (dropdown переведён в % через `trader.mean_price`) с фильтром `[lower_limit, upper_limit]` сделок → отбор топ-25% текущего поколения → элита 10% + uniform-crossover весов (n//3) + мутации (n//3; веса гауссовым шумом `mutation_rate/scale`, изредка структура `structure_mutation_prob`) + случайные особи. `n_jobs` — Pool по особям (df отдаётся через initializer); `save_files` — топ-5 моделей поколения + `best.pth` (в папку запуска и в `evolution/saved_models/`) + `generations/*.json` + `data/results_*.csv`. Отличия от старого кода: отбор только из текущего поколения (в старом `name` мог указывать на устаревшую особь); тестер RL4; fitness с штрафом за просадку |
+| `run_evolution.py` (корень) | Точка входа эволюции (CLI): `python run_evolution.py --raw_file <parquet> --n_individuals 60 --epochs 30 --window 200 ...` |
+
+- Особь — экземпляр `STENN_EVOLUTION` с `policy_model`; модель живёт в стратегии, тестер подменяет `trader.ws` между особями (трейдер переиспользуется).
+- Прогрев признаков = `max(period)+2` (rvol/rz строятся по фону `shift(1)+rolling`); окно теста должно быть больше прогрева (default window=200).
+- Дефолтные пороги `enter_thr/exit_thr=0.25` — чуть выше равномерного softmax (0.2): стартовая случайная популяция уже торгует; для боя поднимаются тюнингом.
+- Запуск эволюции меняет только `evolution/saved_models/<run_name>/`; стратегия для боя: `ws = (STENN_EVOLUTION, (stop, take, model_path, enter_thr, exit_thr, min_margin), mode)`.
+
+### 10.5 RL-контур (`rl/`)
+
+Порт RL из удалённого справочного проекта `_old_ai_ref/` (`QEnv1` + `QAgent1` + `greeks.decay_schedule`): Q-таблицы (состояние — булевы флаги GLTA, 2^n) заменены DQN / Double DQN на PyTorch.
+
+| Модуль | Содержимое |
+|---|---|
+| `rl/state.py` | `RL_ACTIONS = (None, 'open_long', 'open_short', 'close_all')` (5 действий QEnv1 → 4: close_long/close_short объединены), `build_rl_state` / `get_rl_state_from_row` — единая сборка вектора для env/агента/стратегии: 14 признаков `FEATURES_BASE` + `pos` sign ∈ {−1,0,1} + `clip(delta/delta_scale, ±3)` (нереализованная дельта в шагах цены, формула CheckTETrader; `delta_scale=50`). Без дискретизации в бакеты |
+| `rl/env.py` | `EnvBase` + `TradeEnvDQN` — порт `QEnv1`: шаг = бар, исполнение по close бара решения, следующее состояние — бар i+1 (каузально). Авторские идеи reward сохранены: открытие из флэта `−fee`, переворот `PnL% − fee*2`, закрытие `PnL% − fee`, бонус `r_for_action` за no-op сигнал открытия (семантика удержания), терминальный `test_result` с теоретическими комиссиями. Комиссия за сторону = `fee*100%` (конвенция CheckTETrader; в старом было fee/2 под его тестер). `price_step` через `get_price_step` |
+| `rl/utils.py` | `decay_schedule` — прямой порт `greeks.py` (лог-спад init→min, потом плато) для epsilon/alpha |
+| `rl/dqn_agent.py` | `ReplayBuffer` (кольцевой, numpy) + `DQNAgent`: Q-сеть — `evolution.nn_models.NLSNN1`, Target Network с синком `sync_every`, Double DQN (`double_dqn`, действие выбирает онлайн-сеть), Adam + weight_decay (градиентный аналог L2 QAgent1), батчи `batch_size` после `buffer_warmup`. Идеи QAgent1 сохранены: `decay_schedule` для epsilon (init 1.0 → min 0.05, последний эпизод 0), форс-исследование входов `force_open_prob=0.05` (только в exploration). Сохранение — `evolution.save_load.save_neural_weights` (metadata: feature_cfg, use_pos/use_delta/delta_scale, agent_cfg), рядом `*_target.pth` и `train_report.json` |
+| `train_rl.py` (корень) | Точка входа: `python train_rl.py --raw_file <parquet> --n_episodes 50 ...`; веса в `rl/saved_models/<run_name>/` (best.pth по reward эпизода, latest.pth) |
+
+- Стратегия боя: `ws = (STERL_DQN, (stop, take, model_path), mode)` — greedy-политика без exploration (argmax Q), подавление повторов активного действия; `use_pos/use_delta/delta_scale` восстанавливаются из metadata чекпоинта.
+- Различие обучения и тестера (осознанное): env не форсирует закрытие по времени и не знает стоп/тейк — их роль играют действия агента; CheckTETrader при оценке добавит `close_on_time` и встроенные stop/take, если заданы.
+
+| `current_test.py` / `today_test.py` / `group__optuna_optimization.py` / `group__pair_optuna_optimization.py` | Массовые прогоны и оптимизация |
 
 ---
 
@@ -506,8 +586,8 @@ class PTE40_MYSTRAT(BaseTE):
 6. **Именование.** Семья + номер + имя: `PTE*` (price-канальные), `LTE*` (осцилляторные), `WTE*` (VSA/объём), `UTE*` (фракталы/зигзаг), `STE*` (ступени/ML), `VTE*` (pattern18), `PAIRTEs/…P*` (парные). Класс регистрируется в `strategies/all_tes.py` (`from strategies.<Семья>.<файл> import *`).
 7. **Конструктор.** Первые пять аргументов — всегда `symbol, price_step, mode, stop, take` (позиционные вызовы снаружи!), свои параметры после — именованные с дефолтами.
 8. **Доступ к данным вне chart** — только декларативно через `needs_info` (§3.3): стакан (`'full_glass'` → `tdata['fg']`), спред (`'spred'` → `tdata['spred']`), ленты (`'tapes'`), позиции (`'poss'`), заявки (`'orders'`), кластеры (`'clusters'`). Не держите состояние, синхронное с рынком, кроме случаев как PAIRTEs (`self.positions` из `tdata['poss']`).
-9. **Детерминированность сравнений (float-шум).** Pandas rolling-статистики накапливают ошибку ~1e-13 от точки старта расчёта, поэтому `check_strategy_faster` (индикаторы на полном df) и `check_strategy_window` (на срезе) дают значения, совпадающие лишь с точностью ~1e-13. Сравнения непрерывных индикаторов с нулём или с порогом, лежащим точно на сетке данных (кратные шага цены), могут переворачиваться этим шумом → расхождение результатов тестов. Правила: (а) все пороги — буфером от нуля (`vtx_diff > 0.05`, а не `> 0`); (б) пороги в единицах шага цены брать полуцелыми (`1.5 * price_step`): значения SMA-семейства лежат на сетке `step/period`, и полуцелый кратный недостижим точно; (в) счёт очков — через `int(...)` для каждого слагаемого: `np.bool_ + np.bool_` в NumPy — логическое ИЛИ, а не сумма; (г) после написания обязательно сравнивать `check_strategy_faster` и `check_strategy_window2` (PnL и число сделок должны совпасть).
-10. **Проверка перед боем:** прогон в `history_test.py` (window2 + window совпадают), отладка сигналов `DebugAction`/`DebugMean`/`InspectorTE` (слепок данных), затем запись в `bot_on_ticker.py` (параметры: `(stop, take, *strategy_params)`) и `sgs.py` (`(lot, tf)`).
+9. **Детерминированность сравнений (float-шум).** Pandas rolling-статистики накапливают ошибку ~1e-13 от точки старта расчёта, поэтому `check_strategy_faster` (индикаторы на полном df) и `check_strategy_window` (на срезе) дают значения, совпадающие лишь с точностью ~1e-13. Сравнения непрерывных индикаторов с нулём или с порогом, лежащим точно на сетке данных (кратные шага цены), могут переворачиваться этим шумом → расхождение результатов тестов. Правила: (а) все пороги — буфером от нуля (`vtx_diff > 0.05`, а не `> 0`); (б) пороги в единицах шага цены брать полуцелыми (`1.5 * price_step`): значения SMA-семейства лежат на сетке `step/period`, и полуцелый кратный недостижим точно; (в) счёт очков — через `int(...)` для каждого слагаемого: `np.bool_ + np.bool_` в NumPy — логическое ИЛИ, а не сумма; (г) после написания обязательно сравнивать `check_strategy_faster` и `check_strategy_window` (PnL и число сделок должны совпасть).
+10. **Проверка перед боем:** прогон в `history_test.py` (faster + window совпадают), отладка сигналов `DebugAction`/`DebugMean`/`InspectorTE` (слепок данных), затем запись в `bot_on_ticker.py` (параметры: `(stop, take, *strategy_params)`) и `sgs.py` (`(lot, tf)`).
 
 ### 11.2 Новый индикатор (`for_strategies/`)
 
@@ -529,33 +609,44 @@ class PTE40_MYSTRAT(BaseTE):
 |---|---|
 | `startCS.py` (+ `__bats/startCS.bat`) | Боевой GUI |
 | `history_test.py` | Ручной тест одной стратегии |
-| `history_pair_test.py` | Ручной тест парной стратегии |
-| `group__optuna_optimization.py` (+ `__bats/group_optuna.bat`) | Оптимизация группы (⚠️ §13) |
-| `post_optuna_test_auto.py` (+ `__bats/pos_optuna_test.bat`) | Оконная перепроверка (⚠️ §13) |
+| `history_pair_test.py` | Ручной тест парных стратегий |
+| `group__optuna_optimization.py` (+ `__bats/group_optuna.bat`) | Оптимизация группы стратегий |
+| `group__pair_optuna_optimization.py` | Оптимизация парных стратегий (`PairOptimizatorOptuna`, §9.2) |
+| `run_evolution.py` | Нейроэволюция `STENN_EVOLUTION` (§10.4) |
+| `train_rl.py` | Обучение DQN-агента для `STERL_DQN` (§10.5) |
+| `today_test.py` / `current_test.py` | Прогон свежих/текущих свечей по конфигам `bot_on_ticker` |
 | `some_downloads.py` | Загрузка данных MOEX |
 | `test.py` | Пинг SDK-сервера |
 
-Каталоги: `_data_for_tests/` (данные: `_temp` — рабочие parquet, `data_stock_1m`, `data_small` — для оптимизации), `_logs/` (`csf`, `debug_cs`, `error_logs_CSTrader`, `inspector`), `_test_results/` (optuna, post_optuna_results, today), `__docs/`, `__bats/`, `archive/`.
+Каталоги: `_data_for_tests/` (`_temp` — рабочие parquet, `data_stock_5m` — 5m для оптимизации/пар, `no_opt`), `_logs/` (`csf`, `debug_cs`, `error_logs_CSTrader`, `inspector`), `_test_results/` (`optuna`, `pair_optuna` + `best_images`, `current_test`, `today`), `evolution/saved_models/`, `rl/saved_models/`, `__docs/`, `__bats/`, `archive/`.
 
 ---
 
-## 13. Известные проблемы и долги (на 25.11.2026)
+## 13. Известные проблемы и долги (на 28.11.2026)
 
-1. **Рефакторинг EG→TE не завершён.** Битые импорты: `optimization/OptimizatorOptuna.py`, `today_test.py`, `current_test.py`, `post_optuna_test_auto.py` — `from testing.CheckEGTrader import CheckEGTrader` (файл удалён, есть только `testing/CheckTETrader.py` с классом `CheckTETrader`); `optimization/optuna_grops/*.py`, `current_test.py`, `post_optuna_test_auto.py` — `from strategies.all_egs import *` (есть только `all_tes.py`), и все имена в группах — `PEG*/UEG*/SEG*/VEG*` (реальные классы — `PTE*/UTE*/STE*/VTE*`). `today_test.py` и `current_test.py` также импортируют `traders.VT.bot_on_ticker` (удалён). Работают только `history_test.py`, `history_pair_test.py`, `startCS.py`.
-2. **`OptimizatorOptuna.objective` — сдвиг аргументов:** `strategy_class(symbol, price_step, 1, None, sl_value, tp_value, *params)` — `None` занимает позицию `stop`, из-за чего `sl_value` попадает в `take`, а `tp_value` — в первый стратегический параметр. Плюс `check_strategy_window(window=...)` не принимает `window` (в `CheckTETrader` — только `normalization`). Возрождать оптимизацию — после фикса.
-3. **`PTE30_MURKY` / `PTE31_HYPERION`** переопределяют `get_raw_action` без поддержки `fast_mode/idx`.
-4. **`List[OrderCords]`** (PTE31_HYPERION, OrderManager) — легаси клик-робота; в текущем CSTrader не исполняется (результат = снятие всех заявок по тикеру).
-5. `'open_all'` описан в `__docs/possible_actions.py`, но не обрабатывается ни бойцом, ни тестерами.
-6. **`WTE10_sleep` / `WTE10_`**: второй `np.where` перезаписывает первый `signal` (вероятный баг).
-7. **`PTE24_DEATHWING`**: группы long/short в action перепутаны местами (осознанный/неосознанный инверт — проверять при использовании).
-8. `debugTE.DebugAction.print_actions()` ссылается на несуществующий `self.actions_log`.
-9. В `check_strategy_faster` окно уменьшается на длину срезанного прогрева, но стратегии с `needs_info=None`/без slice дают рассинхрон `sync_step_data` (заполняется нулевой ценой).
+**Закрыто (было в списке до 28.11.2026):** (1) миграция EG→TE — по всему репо не осталось
+`strategies.all_egs` / `CheckEGTrader` / `PEG*`-имён; группы `optuna_grops/` и входные скрипты
+проверены: все живые ссылки на классы существуют в `all_tes.py` (61 имя, 1 мёртвый комментарий
+`WTE10_sonny` в `archive_groups.py`); (2) сдвиг аргументов в `OptimizatorOptuna.objective` —
+исправлен на строгий контракт `BaseTE(symbol, price_step, None, sl_value, tp_value, *params)`.
+
+Актуальные:
+
+1. **`__bats/pos_optuna_test.bat` висячий**: запускает удалённый `post_optuna_test_auto.py` (как и `utils/processing_result/best_in_post_optuna.py`). Удалить или заменить.
+2. **`PTE30_MURKY` / `PTE31_HYPERION`** переопределяют `get_raw_action` без поддержки `fast_mode/idx`.
+3. **`List[OrderCords]`** (PTE31_HYPERION, OrderManager) — легаси клик-робота; в текущем CSTrader не исполняется (результат = снятие всех заявок по тикеру).
+4. `'open_all'` описан в `__docs/possible_actions.py`, но не обрабатывается ни бойцом, ни тестерами.
+5. **`WTE10_sleep` / `WTE10_`**: второй `np.where` перезаписывает первый `signal` (вероятный баг).
+6. **`PTE24_DEATHWING`**: группы long/short в action перепутаны местами (осознанный/неосознанный инверт — проверять при использовании).
+7. `debugTE.DebugAction.print_actions()` ссылается на несуществующий `self.actions_log` (трейсбек при вызове).
+8. В `check_strategy_faster` окно уменьшается на длину срезанного прогрева, но стратегии с `needs_info=None`/без slice дают рассинхрон `sync_step_data` (заполняется нулевой ценой).
+9. **Зигзаг-семейство** (`zigzag_indicators.py`, кроме оконных `*_zzw/wzz` версий) — repaint по дизайну; стратегии на классических зигзагах нельзя проверять только `check_strategy_faster` (см. `INDICATORS_CHEATSHEET.md`, свод по каузальности).
 
 ---
 
 ## 14. Зависимости (`requirements.txt`, обновлён 25.11.2026)
 
-Импортируемые сторонние пакеты (по скану AST всех .py, 73 файла): `pandas`, `numpy`, `scipy` (classic/ml_indicators, equity_metrics), `matplotlib`, `requests` (CscalpClient, ApiMoexLoader), `apimoex`, `optuna`, `scikit-learn` (STEML2b_RAPTOR), `tqdm`, `psutil`, `PyQt5` (startCS), `xlsxwriter`/`openpyxl` (Excel-отчёты), `pyarrow` (parquet, косвенно).
+Импортируемые сторонние пакеты (по скану AST всех .py, 73 файла): `pandas`, `numpy`, `scipy` (classic/ml_indicators, equity_metrics), `matplotlib`, `requests` (CscalpClient, ApiMoexLoader), `apimoex`, `optuna`, `scikit-learn` (STEML2b_RAPTOR), `tqdm`, `psutil`, `PyQt5` (startCS), `xlsxwriter`/`openpyxl` (Excel-отчёты), `pyarrow` (parquet, косвенно), `torch` (нейроэволюция `evolution/` и RL-контур `rl/`, `STENN_EVOLUTION`/`STERL_DQN`; в среде 2.15.0+cpu — в `requirements.txt` добавлен 28.11.2026).
 
 Удалены как неиспользуемые (легаси автокликера VT и пр.): `opencv-python`, `PyDirectInput`, `pyautogui`, `keyboard`, `torch`, `plotly`, `pytz`, `python-dotenv`, `fastparquet`. Версии закреплены по рабочей среде (см. файл).
 

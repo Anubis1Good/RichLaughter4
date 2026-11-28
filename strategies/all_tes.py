@@ -14,5 +14,7 @@ from strategies.UTEs.UTE1_9 import *
 from strategies.UTEs.UTE10_ai import *
 from strategies.STEs.STE_CA1_9 import *
 from strategies.STEs.STE_ML10_19 import *
+from strategies.STEs.STE_NN import *
+from strategies.STEs.STE_RL import *
 from strategies.VTEs.VTE1 import *
 from strategies.VTEs.VTE2_ai import *

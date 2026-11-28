@@ -19,6 +19,9 @@ apimoex==1.4.0
 optuna==4.4.0
 scikit-learn==1.5.0
 
+# Нейроэволюция (evolution/, strategies/STEs/STE_NN.py); в среде установлен 2.15.0+cpu
+torch>=2.0
+
 # Утилиты
 tqdm==4.66.4
 psutil==6.0.0
