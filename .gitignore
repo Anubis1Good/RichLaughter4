@@ -64,4 +64,9 @@ Thumbs.db
 
 # Log files
 *.log
-__handlers__-e "\n# AI Saved Models & Logs\nevolution/saved_models/\nrl/saved_models/\n*.pth" 
+# AI Saved Models & Logs
+evolution/saved_models/
+rl/saved_models/
+ml_engine/saved_models/
+*.pth
+
