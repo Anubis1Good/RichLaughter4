@@ -70,3 +70,4 @@ rl/saved_models/
 ml_engine/saved_models/
 *.pth
 
+sgs_lots.json
