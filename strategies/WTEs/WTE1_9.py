@@ -126,6 +126,8 @@ class WTE7_PARADOX2(BaseTE):
 
 # 07.10.2026 пока сыроват. Может открыть сделки в хаях, но и держать по тренду
 # 12.10.2026 Открыл шорт в лоях закрыл в хаях
+# 01.12.2026 Почти всегда отрывает сделки в хаях почему-то!
+# 01.12.2026 какая-то муть в одном и том же месте покупка и продажа, какое-то дребезжание. В общем дорабатывать надо. Пока все плохо!
 class WTE8_MOUSE(BaseTE):
     """stop=None, take=None, period_dc=20, period_velcro=50, threshold_velcro=30, period_cdvsai=30, period_rsi=30, period_q=30, period_adx=40, threshold_adx=30, max_period=55, quantile=0.3"""
     def __init__(self, symbol='Test', price_step=None, mode=None, stop=None, take=None, period_dc=20, period_velcro=50, threshold_velcro=30, period_cdvsai=30, period_rsi=30, period_q=30, period_adx=40, threshold_adx=30, max_period=55, quantile=0.3):

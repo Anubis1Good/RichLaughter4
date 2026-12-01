@@ -7,45 +7,45 @@ from strategies.all_tes import *
 bot_on_ticker = {
     'LiteInvest:stockLI': {
         # ------------WORK-----------
-        # 30.11.26
-        'AFLT': (UTE9_TRACKER,(None,22,174,5.5,0.12,175,37,200,5,),None),
-        # 30.11.26 +4.4
+        # 30.11.26 -10.5 z
+        # 'AFLT': (UTE9_TRACKER,(None,22,174,5.5,0.12,175,37,200,5,),None),
+        # 30.11.26 +4.4 -7.4 
         'ALRS': (LTE2_FENNEC,(None,22,199,2.7,11,43,33,0.7,0,),None),
-        # 30.11.26 +1
+        # 30.11.26 +1 +0.2
         'AQUA': (UTE9_ASTRAL,(None,19,13,7.4,0.17,),None),
-        # 30.11.26 +3
+        # 30.11.26 +3 +0.3
         'ASTR': (STE1_LITE,(None,14,53,2.1,0.3,31,),None),
-        # 30.11.26 +0.3
+        # 30.11.26 +0.3 +3.6
         'DATA': (LTE2_LYNX,(None,None,49,1.8,37,0.9,0,),None),
-        # 30.11.26 +2
+        # 30.11.26 +2 -4.1
         'ENPG': (PTE14_RANGER,(None,24,30,35,52,8,10,92,),None),
-        # 30.11.26
+        # 30.11.26 +6.4
         'FESH': (LTE3a_LOTR,(None,None,86,5,32,200,),None),
         # 30.11.26
         # 'HYDR': (BaseTE, tuple(), None),
         # 30.11.26
         # 'IRAO': (BaseTE, tuple(), None),
-        # 30.11.26 +0.2
+        # 30.11.26 +0.2 +0.9
         'IVAT': (STEML2_TUNNELER,(None,7,22,'std',2.3,0.179,),None),
-        # 30.11.26 -5.8
-        'MTLR': (PTE17_PHOENIX,(None,22,45,5,89,126,1,1,200,),None),
-        # 30.11.26 -1.5
-        'OZPH': (LTE1_PIN,(None,14,70,11,49,3,),None),
+        # 30.11.26 -5.8 -16.5 z
+        # 'MTLR': (PTE17_PHOENIX,(None,22,45,5,89,126,1,1,200,),None),
         # 30.11.26
+        'OZPH': (UTE9_POLITICIAN,(None,None,144,0.78,8,0.45,0,195,44,),None),
+        # 30.11.26 -2.5
         'RAGR': (PTE11_RAYMIYAMOTO,(None,24,22,46,1.6,4.5,89,178,'velcro','real_pedal',21,200,186,15,29,16,32,44,0,0,),None),
-        # 30.11.26
-        'RNFT': (WTE8_MOUSE,(None,5,197,10,47,78,185,63,8,35,200,0.03,),None),
+        # 30.11.26 
+        'RNFT': (PTE14_RWDDCr,(None,None,10,44,85,168,200,),None),
         # 30.11.26
         # 'ROSN': (BaseTE, tuple(), None),
-        # 30.11.26 -3.4
+        # 30.11.26 -3.4 +4.5
         'RUAL': (UTE9_TRACKER,(None,None,5,6.5,0.23,134,153,200,18,),None),
-        # 30.11.26 -4.9
+        # 30.11.26 -4.9 +10.4
         'SFIN': (UTE6_SURVIVALIST,(None,None,114,132,2.8,1,6.1,5,6,0,),None),
         # 30.11.26
         # 'SIBN': (BaseTE, tuple(), None),
-        # 30.11.26
+        # 30.11.26 -4.3
         'SNGSP': (UTE9_POLITICIAN,(None,None,81,0.67,4,0.43,0,78,15,),None),
-        # 30.11.26
+        # 30.11.26 +2.2
         'SPBE': (PTE17_AIUR,(None,9,137,67,75,55,35,1,200,0.4,),None),
         # 30.11.26
         # 'T': (BaseTE, tuple(), None),
@@ -53,59 +53,59 @@ bot_on_ticker = {
         # 'TATN': (BaseTE, tuple(), None),
         # 30.11.26
         # 'TATNP': (BaseTE, tuple(), None),
-        # 30.11.26
+        # 30.11.26 -3.8
         'VTBR': (PTE26_JUNKRAT,(None,None,86,41,14,5,49,0.5,),None),
 
     },
     'TradeSystem:stockTS': {
         # ------------WORK-----------
-        # 30.11.26
-        'AFLT': (WTE8_MOUSE,(None,9,129,44,39,177,102,179,20,40,200,0.29,),None),
-        # 30.11.26 нс
-        'ALRS': (UTE9_MEDIUM,(None,14,13,2.2,0.29,60,34,200,30,),None),
-        # 30.11.26 +2.1
+        # 30.11.26 -5.4 z
+        # 'AFLT': (WTE8_MOUSE,(None,9,129,44,39,177,102,179,20,40,200,0.29,),None),
+        # 30.11.26 нс -10.1 н
+        # 'ALRS': (UTE9_MEDIUM,(None,14,13,2.2,0.29,60,34,200,30,),None),
+        # 30.11.26 +2.1 -5.1
         'AQUA': (PTE17_ZEALOT,(None,31,18,10,18,152,32,200,),None),
-        # 30.11.26 -3.2
-        'ASTR': (LTE2_LYNX,(None,19,123,1.6,156,1.5,0,),None),
-        # 30.11.26 +1
-        'DATA': (PTE11_ALICEMARASATO,(None,31,47,21,0.7,1.0,93,141,'real_wpedal','real_pedal',23,200,33,22,28,33,12,0,4,1,),None),
-        # 30.11.26 +3.5
-        'ENPG': (PTE17_SELENDIS,(None,None,10,9,129,142,21,200,21,),None),
         # 30.11.26
+        'ASTR': (PTE17_AIUR,(None,None,17,14,122,135,50,1,200,0.5,),None),
+        # 30.11.26 +1 +4.6
+        'DATA': (PTE11_ALICEMARASATO,(None,31,47,21,0.7,1.0,93,141,'real_wpedal','real_pedal',23,200,33,22,28,33,12,0,4,1,),None),
+        # 30.11.26 +3.5 -6.9
+        'ENPG': (PTE17_SELENDIS,(None,None,10,9,129,142,21,200,21,),None),
+        # 30.11.26 -4.2
         'FESH': (PTE4_U4,(None,68,84,146,89,200,'VC','rsi',7,0.43,),None),
         # 30.11.26
         # 'HYDR': (BaseTE, tuple(), None),
         # 30.11.26
         # 'IRAO': (BaseTE, tuple(), None),
-        # 30.11.26 -5.8
+        # 30.11.26 -5.8 +7.9
         'IVAT': (LTE2_FENNEC,(None,None,44,1.9,13,48,3,1.1,0,),None),
-        # 30.11.26 -7.6
-        'MTLR': (LTE2_LYNX,(None,None,44,2.3,13,2.0,0,),None),
-        # 30.11.26 -1.6
+        # 30.11.26 -7.6 -10.4 н
+        # 'MTLR': (LTE2_LYNX,(None,None,44,2.3,13,2.0,0,),None),
+        # 30.11.26 -1.6 +1.6
         'OZPH': (UTE6_SURVIVALIST,(None,None,5,178,2.7,0,9.7,101,30,0,),None),
-        # 30.11.26
+        # 30.11.26 нс
         'RAGR': (PTE30_ETC2,(None,None,0,16,1,1,98,155,12,151,33,22,),None),
-        # 30.11.26
+        # 30.11.26 +0.8
         'RNFT': (PTE17_AIUR,(None,None,33,18,113,177,43,1,200,0.2,),None),
         # 30.11.26
         # 'ROSN': (BaseTE, tuple(), None),
-        # 30.11.26 +2.5
+        # 30.11.26 +2.5 нс
         'RUAL': (PTE30_ETC,(None,26,1,14,1,1,46,130,148,122,21,44,),None),
-        # 30.11.26 -4.3
+        # 30.11.26 -4.3 +9.4
         'SFIN': (UTE9_POLITICIAN,(None,None,50,0.83,4,0.41,0,144,42,),None),
         # 30.11.26
         # 'SIBN': (BaseTE, tuple(), None),
-        # 30.11.26
+        # 30.11.26 -2.1
         'SNGSP': (PTE26_JUNKRAT,(None,35,171,44,19,25,187,0.35,),None),
         # 30.11.26
-        'SPBE': (LTE3a_LOTR,(None,9,148,5,15,200,),None),
+        'SPBE': (WTE3_BATYA,(None,None,11,2.0,1,1,1,),None),
         # 30.11.26
         # 'T': (BaseTE, tuple(), None),
         # 30.11.26
         # 'TATN': (BaseTE, tuple(), None),
         # 30.11.26
         # 'TATNP': (BaseTE, tuple(), None),
-        # 30.11.26
+        # 30.11.26 +2.9
         'VTBR': (PTE4_U4,(None,54,19,44,76,200,'DC','real_pedal',16,0.38,),None),
 
     },

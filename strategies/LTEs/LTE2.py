@@ -181,6 +181,7 @@ class LTE2_FENNEC(BaseTE):
         
         return None
 
+# 01.12.26 открыл сделку в середине диапазона и не закрывал весь день, хотя варианты были. В итоге закрыл на дне
 class LTE2_LYNX(BaseTE):
     """stop=None, take=None, period=100, multiplier=2, period2=10, divider=1, use_stop=1"""
     def __init__(self, symbol='Test', price_step=None, mode=None, stop=None, take=None, period=55, multiplier=2, period2=10, divider=1, use_stop=1):

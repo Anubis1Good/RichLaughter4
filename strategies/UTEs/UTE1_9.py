@@ -286,7 +286,8 @@ class UTE9_ASTRAL(BaseTE):
                 return 'open_short'
             if row['close'] <= row['bottom_buff']:
                 return 'open_long'
-            
+
+# 01.12.26 тупо стоял весь день в убыточной сделке, хотя был вариант ее закрыть, так как зигзаг движения были.
 class UTE9_MEDIUM(BaseTE):
     '''
     stop=None, take=None, period_vc=10, divider=1,allowance=0.1,period_pas1=10,period_pas2=60,max_period=70,pas_thresh=20
