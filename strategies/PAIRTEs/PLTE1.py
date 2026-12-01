@@ -1,6 +1,7 @@
+import pandas as pd
+import numpy as np
 from typing import Dict, Any, Tuple
 from strategies.BaseTE import BaseTE
-
 
 class LTEP1_SINGULARITY(BaseTE):
     """
@@ -178,4 +179,6 @@ class LTEP1_SINGULARITY(BaseTE):
 
         pos_data = self.get_pos_on_grid(close_price)
         return self.get_need_pos(pos_data)
+
+
 

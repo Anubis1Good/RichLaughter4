@@ -25,7 +25,7 @@ def duration_time(func):
         return result
     return wrapper
 
-
+# Надо настроить тестер для того, что бы видеть позиции по двум инструментам сразу
 class PairTETrader:
     """
     Исторический тестер для парных и портфельных стратегий на базе BaseTE
