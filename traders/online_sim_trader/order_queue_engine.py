@@ -1,5 +1,6 @@
 import uuid
 import pandas as pd
+from datetime import datetime
 from dataclasses import dataclass
 from typing import List, Dict, Any, Optional, Tuple
 
@@ -106,6 +107,11 @@ class VirtualOrderBookAccount:
             else:
                 # Новый ордер (или изменилась цена/объём) — встаём в конец очереди на уровне
                 vol_ahead = self._get_level_volume(glass_df, req['price'])
+                print(
+                    f"[{datetime.now().strftime('%H:%M:%S')}] ORDER | {req['side']} {req['amount']} "
+                    f"@ {req['price']} | впереди в очереди: {vol_ahead} лотов"
+                )
+
                 new_active.append(
                     VirtualLimitOrder(
                         order_id=uuid.uuid4().hex[:12],
@@ -118,6 +124,37 @@ class VirtualOrderBookAccount:
                 )
 
         self.active_orders = new_active
+
+    def match_with_orderbook(self, bp: Dict[str, Any]) -> List[Tuple[str, int, float]]:
+        """
+        Если стакан (bestBid / bestAsk) уже пересёк или встал на уровень нашей лимитной заявки,
+        значит уровень гарантированно разобран — исполняем заявку по её цене до перестановки.
+        """
+        if not self.active_orders or not bp:
+            return []
+
+        bbid = float(bp.get('bestBid', 0.0))
+        bask = float(bp.get('bestAsk', 0.0))
+        if bbid <= 0 or bask <= 0:
+            return []
+
+        fills: List[Tuple[str, int, float]] = []
+        for order in self.active_orders:
+            if order.remain_amount <= 0:
+                continue
+
+            if order.side == 'BUY' and bask <= order.price + (self.step * 0.25):
+                filled = order.remain_amount
+                order.remain_amount = 0
+                fills.append(('BUY', filled, order.price))
+            elif order.side == 'SELL' and bbid >= order.price - (self.step * 0.25):
+                filled = order.remain_amount
+                order.remain_amount = 0
+                fills.append(('SELL', filled, order.price))
+
+        self.active_orders = [o for o in self.active_orders if o.remain_amount > 0]
+        return fills
+
 
     def match_with_ticks(self, new_ticks_df: pd.DataFrame) -> List[Tuple[str, int, float]]:
         """

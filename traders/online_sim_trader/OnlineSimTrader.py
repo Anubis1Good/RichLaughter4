@@ -98,6 +98,7 @@ class OnlineSimTrader:
         return f"{base}_{suffix}" if suffix else base
 
     def _build_single_bots(self, single_cfg: Dict[str, Dict[str, List[Tuple[Any, tuple, Any]]]]):
+        seen_keys = set()
         for slot, tickers_map in single_cfg.items():
             for ticker, strategies_list in tickers_map.items():
                 inst = self.instruments.get((slot, ticker))
@@ -105,10 +106,18 @@ class OnlineSimTrader:
                     print(f"[WARN] Тикер {slot}:{ticker} отсутствует в group_cfg, пропускаем.")
                     continue
 
+                safe_slot = slot.replace(':', '_')
                 for te_cls, params, mode in strategies_list:
                     if te_cls is BaseTE:
                         continue
-                    bot_name = self._format_bot_name(inst['tf'], te_cls, params)
+
+                    unique_key = (slot, ticker, te_cls, params, mode)
+                    if unique_key in seen_keys:
+                        print(f"[WARN] Пропущен дубль стратегии: {slot}:{ticker} -> {te_cls.__name__}{params}")
+                        continue
+                    seen_keys.add(unique_key)
+
+                    bot_name = f"{safe_slot}_{self._format_bot_name(inst['tf'], te_cls, params)}"
                     robot_id = self.db.get_or_create_robot(bot_name, inst['tf'])
                     te_instance = te_cls(ticker, inst['step'], mode, *params)
 
@@ -124,6 +133,7 @@ class OnlineSimTrader:
                         'books': {ticker: VirtualOrderBookAccount(inst['step'], inst['decimals'])},
                     })
         print(f"[OnlineSimTrader] Инициализировано одиночных ботов: {sum(1 for b in self.sim_bots if not b['is_pair'])}")
+
 
     def _build_pair_bots(self, pair_cfg: Dict[str, List[Tuple[str, Dict[str, int], int, Tuple[Any, tuple, Any]]]]):
         for slot, pair_list in pair_cfg.items():
@@ -142,7 +152,8 @@ class OnlineSimTrader:
                         raise ValueError(f"Второй тикер пары {slot}:{t} не подписан в group_cfg!")
                     books[t] = VirtualOrderBookAccount(t_inst['step'], t_inst['decimals'])
 
-                bot_name = self._format_bot_name(tf, te_cls, params, suffix=pair_key)
+                safe_slot = slot.replace(':', '_')
+                bot_name = f"{safe_slot}_{self._format_bot_name(tf, te_cls, params, suffix=pair_key)}"
                 robot_id = self.db.get_or_create_robot(bot_name, tf)
                 te_instance = te_cls(main_ticker, main_inst['step'], mode, *params)
 
@@ -382,14 +393,23 @@ class OnlineSimTrader:
                 te: BaseTE = bot['te']
                 needs = te.needs_info or {}
 
-                # 1. Проверяем исполнение активных виртуальных заявок этого бота по новой ленте тиков
+                # 1. Проверяем исполнение активных виртуальных заявок по стакану и новой ленте тиков
                 for t_sym, book in bot['books'].items():
+                    t_bp = self._get_cached_bp(slot, t_sym)
                     _, new_ticks = self._get_cached_ticks(slot, t_sym)
-                    fills = book.match_with_ticks(new_ticks)
+                    fills = book.match_with_orderbook(t_bp) + book.match_with_ticks(new_ticks)
                     if fills:
                         t_id = self.instruments[(slot, t_sym)]['ticker_id']
                         for side, fill_qty, fill_price in fills:
-                            self.db.apply_fill(bot['robot_id'], t_id, side, fill_qty, fill_price)
+                            new_pos = self.db.apply_fill(bot['robot_id'], t_id, side, fill_qty, fill_price)
+                            now_s = datetime.now().strftime('%H:%M:%S.%f')[:-3]
+                            msg = (
+                                f"[{now_s}] FILL | {bot['name']} | {t_sym} | "
+                                f"{side} {fill_qty} @ {fill_price} -> pos={new_pos}"
+                            )
+                            print(msg, flush=True)
+                            with open('_logs/sim_trades.log', 'a', encoding='utf-8') as lf:
+                                lf.write(msg + '\n')
 
                 # 2. Собираем tdata для стратегии
                 bp = self._get_cached_bp(slot, main_ticker)

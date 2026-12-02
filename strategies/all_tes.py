@@ -18,3 +18,7 @@ from strategies.STEs.STE_NN import *
 from strategies.STEs.STE_RL import *
 from strategies.VTEs.VTE1 import *
 from strategies.VTEs.VTE2_ai import *
+
+from strategies.PAIRTEs.PLTE1 import *
+from strategies.PAIRTEs.PLTE2 import *
+from strategies.PAIRTEs.PUTE1 import *

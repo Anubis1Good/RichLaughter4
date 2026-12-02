@@ -177,8 +177,16 @@ def analyze_sim_db(
 
 
 if __name__ == '__main__':
-    folder = 'dbs'
-    if os.path.exists(folder):
-        for fname in os.listdir(folder):
-            if fname.startswith('sim_') and fname.endswith('.db'):
-                analyze_sim_db(os.path.join(folder, fname), n_days=None, need_plots=True)
+    import sys
+    if len(sys.argv) >= 3:
+        pc_name = sys.argv[1]
+        profile_name = sys.argv[2]
+        target_db = f"dbs/sim_{pc_name}_{profile_name}.db"
+        analyze_sim_db(target_db, n_days=None, need_plots=True)
+    else:
+        folder = 'dbs'
+        if os.path.exists(folder):
+            for fname in os.listdir(folder):
+                if fname.startswith('sim_') and fname.endswith('.db'):
+                    analyze_sim_db(os.path.join(folder, fname), n_days=None, need_plots=True)
+
