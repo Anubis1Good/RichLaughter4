@@ -38,7 +38,7 @@ bot_on_ticker = {
         # 30.11.26
         # 'ROSN': (BaseTE, tuple(), None),
         # 30.11.26 -3.4 +4.5 -10.9
-        'RUAL': (UTE9_TRACKER,(None,None,5,6.5,0.23,134,153,200,18,),None),
+        # 'RUAL': (UTE9_TRACKER,(None,None,5,6.5,0.23,134,153,200,18,),None),
         # 30.11.26 -4.9 +10.4 -0.7
         'SFIN': (UTE6_SURVIVALIST,(None,None,114,132,2.8,1,6.1,5,6,0,),None),
         # 30.11.26
@@ -72,7 +72,7 @@ bot_on_ticker = {
         # 30.11.26 +3.5 -6.9 +4
         'ENPG': (PTE17_SELENDIS,(None,None,10,9,129,142,21,200,21,),None),
         # 30.11.26 -4.2 -4.9
-        'FESH': (PTE4_U4,(None,68,84,146,89,200,'VC','rsi',7,0.43,),None),
+        # 'FESH': (PTE4_U4,(None,68,84,146,89,200,'VC','rsi',7,0.43,),None),
         # 30.11.26
         # 'HYDR': (BaseTE, tuple(), None),
         # 30.11.26
