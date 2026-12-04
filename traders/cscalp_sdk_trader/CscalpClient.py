@@ -60,7 +60,7 @@ class CscalpClient:
         df = pd.DataFrame(data)
         if not df.empty and "time" in df.columns:
             # Убираем суффикс Z, так как сервер отдаёт биржевое время (МСК)
-            df["time"] = pd.to_datetime(df["time"].astype(str).str.rstrip("Z"))
+            df["time"] = pd.to_datetime(df["time"].astype(str).str.rstrip("Z"), format="ISO8601")
 
             if prepare:
                 df.rename(columns={"time": "ms"}, inplace=True)
@@ -74,7 +74,7 @@ class CscalpClient:
         data = self._request("GET", "/ticks", params={"slot": slot, "ticker": ticker, "limit": limit})
         df = pd.DataFrame(data)
         if not df.empty and "time" in df.columns:
-            df["time"] = pd.to_datetime(df["time"].astype(str).str.rstrip("Z"))
+            df["time"] = pd.to_datetime(df["time"].astype(str).str.rstrip("Z"), format="ISO8601")
         return df
 
     def get_clusters(self, slot: str, ticker: str, tf_minutes: int = 5, limit: int = 50) -> pd.DataFrame:
@@ -86,7 +86,7 @@ class CscalpClient:
         })
         df = pd.DataFrame(data)
         if not df.empty and "time" in df.columns:
-            df["time"] = pd.to_datetime(df["time"].astype(str).str.rstrip("Z"))
+            df["time"] = pd.to_datetime(df["time"].astype(str).str.rstrip("Z"), format="ISO8601")
             df.rename(columns={"time": "ms"}, inplace=True)
         return df
 
