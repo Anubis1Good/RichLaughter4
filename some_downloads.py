@@ -6,6 +6,10 @@ from datetime import date,timedelta
 
 today = date.today()
 start_date = str(today - timedelta(days=30))
+end_date = None
+
+# start_date = str(today - timedelta(days=300))
+# end_date = str(today - timedelta(days=30))
 # # start_date = '2025-02-01'
 
 
@@ -23,12 +27,12 @@ tickers = (
 #     'PRMD','LSRG','SOFL','MTLR','APTK','HYDR',
 
 #     )
-# tickers = ('ASTR',)
+# tickers = ('AFLT',)
 folder_save = '_data_for_tests\data_stock_1m'
 for ticker in tickers:
     # loader = ApiMoexLoader(ticker,'RFUD','forts','futures')
     loader = ApiMoexLoader(ticker)
-    loader.save_df(start_date,timeframe=1,sformat='parquet',folder_save=folder_save)
+    loader.save_df(start_date,end_date,timeframe=1,sformat='parquet',folder_save=folder_save)
     # loader.save_df(start_date,timeframe=1,sformat='csv',folder_save=folder_save)
 
 

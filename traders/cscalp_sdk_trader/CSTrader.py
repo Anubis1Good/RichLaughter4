@@ -175,6 +175,11 @@ class CSTrader:
         now = datetime.now()
         chour = now.hour
         cminute = now.minute
+
+        # Вечерний клиринг / аукцион MOEX (18:55 - 19:00): полностью ставим торговлю на паузу
+        if chour == 18 and cminute >= 55:
+            return 0
+
         if chour >= 7:
             if chour >= self.close_time[0] - 1:
                 if cminute > self.close_time[1]:
@@ -187,6 +192,7 @@ class CSTrader:
                     return -1
             return 1
         return 0
+
 
     def _get_pos_units_for_ticker(self, slot: str, ticker: str) -> int:
         sub_bot = self.active_bots.get((slot, ticker))

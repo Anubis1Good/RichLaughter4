@@ -2,7 +2,8 @@
 from optimization.OptimizatorOptuna import OptimizatorOptuna
 from optimization.optuna_grops.main_groups import group, max_period
 # from optimization.optuna_grops.best_groups import group, max_period
-# from optimization.optuna_grops.exp_groups import group, max_period
+from optimization.optuna_grops.exp_groups import group, max_period
+# from optimization.optuna_grops.ml_groups import group, max_period
 # from optimization.optuna_grops.spread_groups import group, max_period
 from testing.test_constants import *
 # Time test on VEG1_VENUS

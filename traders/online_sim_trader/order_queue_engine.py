@@ -21,10 +21,13 @@ class VirtualOrderBookAccount:
     Заявки разных роботов полностью изолированы друг от друга.
     """
 
-    def __init__(self, step: float, decimals: int):
+    def __init__(self, step: float, decimals: int, bot_name: str = '', verbose: bool = False):
         self.step = step
         self.decimals = decimals
+        self.bot_name = bot_name
+        self.verbose = verbose
         self.active_orders: List[VirtualLimitOrder] = []
+
 
     def get_orders_payload(self) -> Dict[str, List[Dict[str, Any]]]:
         """Возвращает структуру, совместимую с CscalpClient.get_orders()."""
@@ -57,9 +60,10 @@ class VirtualOrderBookAccount:
         glass_df: pd.DataFrame,
     ):
         """
-        Декларативная синхронизация лимитных ордеров (аналог C# /sync-orders):
-        - Если цена/сторона/объём не изменились — оставляем старый ордер и сохраняем его место в очереди!
-        - Если price=None — ставим пассивную лимитку в край стакана (bestBid для BUY, bestAsk для SELL).
+        Декларативная синхронизация лимитных ордеров:
+        - Неизменённые заявки остаются на своём месте в очереди.
+        - Лишние/устаревшие заявки снимаются с выводом CANCEL [id].
+        - Новые заявки выставляются с выводом ORDER [id].
         """
         bbid = round(float(bp.get('bestBid', 0.0)), self.decimals)
         bask = round(float(bp.get('bestAsk', 0.0)), self.decimals)
@@ -75,11 +79,9 @@ class VirtualOrderBookAccount:
 
             raw_price = req.get('price')
             if raw_price is None:
-                # Пассивная лимитка в край стакана (только лимитки, без удара в рынок!)
                 price = bbid if side == 'BUY' else bask
             else:
                 price = round(round(float(raw_price) / self.step) * self.step, self.decimals)
-                # Защита от превращения лимитки в рыночную: не пересекаем спред
                 if side == 'BUY' and price >= bask:
                     price = round(bask - self.step, self.decimals)
                 elif side == 'SELL' and price <= bbid:
@@ -89,6 +91,7 @@ class VirtualOrderBookAccount:
 
         new_active: List[VirtualLimitOrder] = []
         unmatched_existing = list(self.active_orders)
+        to_create = []
 
         for req in resolved_desired:
             matched_idx = None
@@ -102,33 +105,50 @@ class VirtualOrderBookAccount:
                     break
 
             if matched_idx is not None:
-                # Ордер не изменился — сохраняем его позицию в очереди!
                 new_active.append(unmatched_existing.pop(matched_idx))
             else:
-                # Новый ордер (или изменилась цена/объём) — встаём в конец очереди на уровне
-                vol_ahead = self._get_level_volume(glass_df, req['price'])
-                print(
-                    f"[{datetime.now().strftime('%H:%M:%S')}] ORDER | {req['side']} {req['amount']} "
-                    f"@ {req['price']} | впереди в очереди: {vol_ahead} лотов"
-                )
+                to_create.append(req)
 
-                new_active.append(
-                    VirtualLimitOrder(
-                        order_id=uuid.uuid4().hex[:12],
-                        side=req['side'],
-                        price=req['price'],
-                        total_amount=req['amount'],
-                        remain_amount=req['amount'],
-                        queue_ahead=vol_ahead,
+        now_str = datetime.now().strftime('%H:%M:%S')
+
+        # 1. Логируем снятие всех невостребованных ордеров
+        if self.verbose:
+            now_str = datetime.now().strftime('%H:%M:%S')
+            for canceled in unmatched_existing:
+                if canceled.remain_amount > 0:
+                    print(
+                        f"[{now_str}] CANCEL [{canceled.order_id}] | {self.bot_name} | "
+                        f"{canceled.side} {canceled.remain_amount} @ {canceled.price}",
+                        flush=True
                     )
+
+        for req in to_create:
+            vol_ahead = self._get_level_volume(glass_df, req['price'])
+            oid = uuid.uuid4().hex[:6]
+            if self.verbose:
+                now_str = datetime.now().strftime('%H:%M:%S')
+                print(
+                    f"[{now_str}] ORDER [{oid}] | {self.bot_name} | "
+                    f"{req['side']} {req['amount']} @ {req['price']} | очередь: {vol_ahead:.0f} л.",
+                    flush=True
                 )
+            new_active.append(
+                VirtualLimitOrder(
+                    order_id=oid,
+                    side=req['side'],
+                    price=req['price'],
+                    total_amount=req['amount'],
+                    remain_amount=req['amount'],
+                    queue_ahead=vol_ahead,
+                )
+            )
 
         self.active_orders = new_active
 
-    def match_with_orderbook(self, bp: Dict[str, Any]) -> List[Tuple[str, int, float]]:
+    def match_with_orderbook(self, bp: Dict[str, Any]) -> List[Tuple[str, str, int, float]]:
         """
         Если стакан (bestBid / bestAsk) уже пересёк или встал на уровень нашей лимитной заявки,
-        значит уровень гарантированно разобран — исполняем заявку по её цене до перестановки.
+        исполняем заявку по её цене. Возвращает [(order_id, side, filled_qty, fill_price), ...].
         """
         if not self.active_orders or not bp:
             return []
@@ -138,7 +158,7 @@ class VirtualOrderBookAccount:
         if bbid <= 0 or bask <= 0:
             return []
 
-        fills: List[Tuple[str, int, float]] = []
+        fills: List[Tuple[str, str, int, float]] = []
         for order in self.active_orders:
             if order.remain_amount <= 0:
                 continue
@@ -146,25 +166,24 @@ class VirtualOrderBookAccount:
             if order.side == 'BUY' and bask <= order.price + (self.step * 0.25):
                 filled = order.remain_amount
                 order.remain_amount = 0
-                fills.append(('BUY', filled, order.price))
+                fills.append((order.order_id, 'BUY', filled, order.price))
             elif order.side == 'SELL' and bbid >= order.price - (self.step * 0.25):
                 filled = order.remain_amount
                 order.remain_amount = 0
-                fills.append(('SELL', filled, order.price))
+                fills.append((order.order_id, 'SELL', filled, order.price))
 
         self.active_orders = [o for o in self.active_orders if o.remain_amount > 0]
         return fills
 
-
-    def match_with_ticks(self, new_ticks_df: pd.DataFrame) -> List[Tuple[str, int, float]]:
+    def match_with_ticks(self, new_ticks_df: pd.DataFrame) -> List[Tuple[str, str, int, float]]:
         """
-        Продвигает очередь и исполняет заявки ИСКЛЮЧИТЕЛЬНО по реальным сделкам из ленты тиков.
-        Возвращает список исполнений: [(side, filled_qty, fill_price), ...].
+        Продвигает очередь и исполняет заявки по реальным сделкам из ленты тиков.
+        Возвращает [(order_id, side, filled_qty, fill_price), ...].
         """
         if not self.active_orders or new_ticks_df is None or new_ticks_df.empty:
             return []
 
-        fills: List[Tuple[str, int, float]] = []
+        fills: List[Tuple[str, str, int, float]] = []
 
         for _, tick in new_ticks_df.iterrows():
             t_price = float(tick['price'])
@@ -177,12 +196,10 @@ class VirtualOrderBookAccount:
                     continue
 
                 if order.side == 'BUY':
-                    # 1. Пробой уровня вниз (сделка прошла строго ниже нашей лимитки) -> мгновенное исполнение
                     if t_price < order.price - (self.step * 0.25):
                         filled = order.remain_amount
                         order.remain_amount = 0
-                        fills.append(('BUY', filled, order.price))
-                    # 2. Сделка на нашем уровне -> сначала пропускаем очередь впереди нас
+                        fills.append((order.order_id, 'BUY', filled, order.price))
                     elif abs(t_price - order.price) <= (self.step * 0.25):
                         if order.queue_ahead >= t_vol:
                             order.queue_ahead -= t_vol
@@ -192,15 +209,13 @@ class VirtualOrderBookAccount:
                             filled = min(order.remain_amount, int(avail))
                             if filled > 0:
                                 order.remain_amount -= filled
-                                fills.append(('BUY', filled, order.price))
+                                fills.append((order.order_id, 'BUY', filled, order.price))
 
                 elif order.side == 'SELL':
-                    # 1. Пробой уровня вверх (сделка прошла строго выше нашей лимитки) -> мгновенное исполнение
                     if t_price > order.price + (self.step * 0.25):
                         filled = order.remain_amount
                         order.remain_amount = 0
-                        fills.append(('SELL', filled, order.price))
-                    # 2. Сделка на нашем уровне -> сначала пропускаем очередь впереди нас
+                        fills.append((order.order_id, 'SELL', filled, order.price))
                     elif abs(t_price - order.price) <= (self.step * 0.25):
                         if order.queue_ahead >= t_vol:
                             order.queue_ahead -= t_vol
@@ -210,8 +225,7 @@ class VirtualOrderBookAccount:
                             filled = min(order.remain_amount, int(avail))
                             if filled > 0:
                                 order.remain_amount -= filled
-                                fills.append(('SELL', filled, order.price))
+                                fills.append((order.order_id, 'SELL', filled, order.price))
 
-        # Удаляем полностью исполненные ордера из RAM
         self.active_orders = [o for o in self.active_orders if o.remain_amount > 0]
         return fills

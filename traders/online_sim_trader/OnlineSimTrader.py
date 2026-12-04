@@ -31,6 +31,7 @@ class OnlineSimTrader:
         candles_limit: int = 201,
         close_on_time: bool = True,
         close_map: tuple = ((21, 30), (21, 30), (21, 30), (21, 30), (21, 30), (17, 30), (17, 30)),
+        verbose_orders: bool = False
     ):
         self.client = CscalpClient(base_url=base_url)
         self.db = SimDBStorage(db_path=db_path, fee_rate=fee_rate)
@@ -38,6 +39,8 @@ class OnlineSimTrader:
         self.close_on_time = close_on_time
         self.close_time = close_map[datetime.now().weekday()]
         self.force_mode: Optional[int] = None
+
+        self.verbose_orders = verbose_orders
 
         self.folder_error = '_logs/error_logs_OnlineSimTrader'
         os.makedirs(self.folder_error, exist_ok=True)
@@ -130,7 +133,7 @@ class OnlineSimTrader:
                         'robot_id': robot_id,
                         'te': te_instance,
                         'lots': {ticker: inst['lot']},
-                        'books': {ticker: VirtualOrderBookAccount(inst['step'], inst['decimals'])},
+                        'books': {ticker: VirtualOrderBookAccount(inst['step'], inst['decimals'], bot_name=bot_name, verbose=self.verbose_orders)},
                     })
         print(f"[OnlineSimTrader] Инициализировано одиночных ботов: {sum(1 for b in self.sim_bots if not b['is_pair'])}")
 
@@ -145,15 +148,15 @@ class OnlineSimTrader:
                     print(f"[WARN] Основной тикер пары {slot}:{main_ticker} не найден в group_cfg.")
                     continue
 
+                safe_slot = slot.replace(':', '_')
+                bot_name = f"{safe_slot}_{self._format_bot_name(tf, te_cls, params, suffix=pair_key)}"
                 books = {}
                 for t in tickers:
                     t_inst = self.instruments.get((slot, t))
                     if not t_inst:
                         raise ValueError(f"Второй тикер пары {slot}:{t} не подписан в group_cfg!")
-                    books[t] = VirtualOrderBookAccount(t_inst['step'], t_inst['decimals'])
+                    books[t] = VirtualOrderBookAccount(t_inst['step'], t_inst['decimals'], bot_name=bot_name, verbose=self.verbose_orders)
 
-                safe_slot = slot.replace(':', '_')
-                bot_name = f"{safe_slot}_{self._format_bot_name(tf, te_cls, params, suffix=pair_key)}"
                 robot_id = self.db.get_or_create_robot(bot_name, tf)
                 te_instance = te_cls(main_ticker, main_inst['step'], mode, *params)
 
@@ -175,8 +178,14 @@ class OnlineSimTrader:
     def _check_time(self) -> int:
         if self.force_mode is not None:
             return self.force_mode
+
         now = datetime.now()
         chour, cminute = now.hour, now.minute
+
+        # Вечерний клиринг / аукцион MOEX (18:55 - 19:00): полностью ставим симуляцию на паузу
+        if chour == 18 and cminute >= 55:
+            return 0
+
         if chour >= 7:
             if chour >= self.close_time[0] - 1:
                 if cminute > self.close_time[1]:
@@ -187,6 +196,7 @@ class OnlineSimTrader:
                     return -1
             return 1
         return 0
+
 
     def _extract_new_ticks(self, slot: str, ticker: str, full_ticks_df: pd.DataFrame) -> pd.DataFrame:
         """Отфильтровывает только новые сделки с прошлого опроса (чтобы не исполнять очередь дважды)."""
@@ -400,16 +410,17 @@ class OnlineSimTrader:
                     fills = book.match_with_orderbook(t_bp) + book.match_with_ticks(new_ticks)
                     if fills:
                         t_id = self.instruments[(slot, t_sym)]['ticker_id']
-                        for side, fill_qty, fill_price in fills:
+                        for order_id, side, fill_qty, fill_price in fills:
                             new_pos = self.db.apply_fill(bot['robot_id'], t_id, side, fill_qty, fill_price)
                             now_s = datetime.now().strftime('%H:%M:%S.%f')[:-3]
                             msg = (
-                                f"[{now_s}] FILL | {bot['name']} | {t_sym} | "
+                                f"[{now_s}] FILL [{order_id}] | {bot['name']} | {t_sym} | "
                                 f"{side} {fill_qty} @ {fill_price} -> pos={new_pos}"
                             )
                             print(msg, flush=True)
                             with open('_logs/sim_trades.log', 'a', encoding='utf-8') as lf:
                                 lf.write(msg + '\n')
+
 
                 # 2. Собираем tdata для стратегии
                 bp = self._get_cached_bp(slot, main_ticker)

@@ -8,6 +8,7 @@ if __name__ == '__main__':
     pc_name = sys.argv[1] if len(sys.argv) > 1 else 'MAIN_TEST'
     profile_name = sys.argv[2] if len(sys.argv) > 2 else 'WEEKDAYS'
     cmd = sys.argv[3] if len(sys.argv) > 3 else 'run'
+    verbose_orders = '--verbose' in sys.argv
 
     if pc_name not in pc_groups:
         raise ValueError(f"Группа ПК '{pc_name}' не найдена в sim_sgs.py. Доступные: {list(pc_groups.keys())}")
@@ -17,7 +18,11 @@ if __name__ == '__main__':
     profile_cfg = sim_profiles[profile_name]
     db_path = f"dbs/sim_{pc_name}_{profile_name}.db"
 
-    print(f"[run_online_sim] Инициализация: ПК='{pc_name}', Профиль='{profile_name}' (БД: {db_path})...", flush=True)
+    print(
+        f"[run_online_sim] Инициализация: ПК='{pc_name}', Профиль='{profile_name}', "
+        f"verbose={verbose_orders} (БД: {db_path})...",
+        flush=True
+    )
 
     trader = OnlineSimTrader(
         group_cfg=pc_groups[pc_name],
@@ -28,6 +33,7 @@ if __name__ == '__main__':
         base_url='http://localhost:7777',
         candles_limit=201,
         close_on_time=True,
+        verbose_orders=verbose_orders,
     )
 
     if cmd == 'close':

@@ -13,18 +13,22 @@ matplotlib==3.9.0
 
 # HTTP / данные MOEX
 requests==2.32.2
+urllib3==2.2.2
 apimoex==1.4.0
 
 # Оптимизация и ML
 optuna==4.4.0
 scikit-learn==1.5.0
+joblib==1.4.2
+lightgbm==4.5.0
+catboost==1.2.7
 
-# Нейроэволюция (evolution/, strategies/STEs/STE_NN.py); в среде установлен 2.15.0+cpu
+# Нейроэволюция и RL (evolution/, rl/, strategies/STEs/STE_NN.py, STE_RL.py)
 torch>=2.0
 
 # Утилиты
 tqdm==4.66.4
 psutil==6.0.0
 
-# GUI боевого лаунчера (startCS.py)
+# GUI лаунчеров (startCS.py, SimControlUI.py)
 PyQt5==5.15.10

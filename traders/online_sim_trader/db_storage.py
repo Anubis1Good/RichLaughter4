@@ -82,12 +82,17 @@ class SimDBStorage:
     def get_or_create_robot(self, name: str, granularity: int) -> int:
         cur = self.conn.cursor()
         try:
-            cur.execute('INSERT OR IGNORE INTO robots (name, granularity) VALUES (?, ?)', (name, str(granularity)))
-            self.conn.commit()
             cur.execute('SELECT id FROM robots WHERE name = ?', (name,))
-            return int(cur.fetchone()[0])
+            row = cur.fetchone()
+            if row:
+                return int(row[0])
+
+            cur.execute('INSERT INTO robots (name, granularity) VALUES (?, ?)', (name, str(granularity)))
+            self.conn.commit()
+            return int(cur.lastrowid)
         finally:
             cur.close()
+
 
     def get_or_create_ticker(self, ticker: str) -> int:
         cur = self.conn.cursor()
