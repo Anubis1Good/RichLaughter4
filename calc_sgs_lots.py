@@ -3,6 +3,7 @@ import re
 import requests
 from typing import Dict, Any, Optional
 from traders.cscalp_sdk_trader.sgs import pc_groups
+from traders.online_sim_trader.sim_sgs import sim_pc_groups as pc_groups
 import urllib3
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 

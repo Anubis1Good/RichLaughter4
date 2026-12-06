@@ -444,14 +444,14 @@ class OnlineSimTrader:
 
                 tdata: Dict[str, Any] = {}
                 if 'chart' in needs:
-                    tdata['chart'] = self._get_cached_candles(slot, main_ticker, bot['tf'])
+                    tdata['chart'] = self._get_cached_candles(slot, main_ticker, bot['tf']).copy()
                 if 'charts' in needs:
                     tdata['charts'] = {}
                     for item in needs['charts']:
                         req_t = item[0] if isinstance(item, tuple) else item
                         req_tf = item[1] if (isinstance(item, tuple) and len(item) > 1) else bot['tf']
                         tdata['charts'].setdefault(req_t, []).append(
-                            self._get_cached_candles(slot, req_t, req_tf)
+                            self._get_cached_candles(slot, req_t, req_tf).copy()
                         )
                 if 'full_glass' in needs or 'orderbook' in needs:
                     tdata['fg'] = self._get_cached_glass(slot, main_ticker)
