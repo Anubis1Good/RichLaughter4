@@ -29,6 +29,7 @@ pc_groups = {
             'T': (1, base_tf),
             'TATN': (1, base_tf),
             'TATNP': (1, base_tf),
+            'VKCO': (2, base_tf),
             'VTBR': (8, base_tf),
         },
         'TradeSystem:stockTS': { 
@@ -55,6 +56,7 @@ pc_groups = {
             'T': (1, base_tf),
             'TATN': (1, base_tf),
             'TATNP': (1, base_tf),
+            'VKCO': (2, base_tf),
             'VTBR': (8, base_tf),
         },
     },
