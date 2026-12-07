@@ -72,3 +72,5 @@ ml_engine/saved_models/
 
 sgs_lots.json
 dbs/
+
+catboost_info/

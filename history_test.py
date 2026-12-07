@@ -5,7 +5,7 @@ from strategies.helpTEs.debugTE import DebugAction,DebugMean
 from testing.test_constants import *
 
 
-PATH_DF = '_data_for_tests\data_stock_5m\AFLT_5_1796386808.parquet'
+PATH_DF = '_data_for_tests\data_stock_5m\AFLT_5_1796491052.parquet'
 symbol = PATH_DF.split('\\')[-1].split('_')[0]
 # fee = 0.001
 # window = 60
@@ -16,7 +16,7 @@ symbol = PATH_DF.split('\\')[-1].split('_')[0]
 # ws = [UEG4_FALCON,],
 
 # ws = (PEG30_ETC,(None,None,1,5,1,1,11,6,37,15,14,65),1,None)
-ws = (STEML4_SMCVSA,(None,3,'AFLT_smc_vsa_5m',0.56,6,70,16,0.006,0.003,),None)
+ws = (STEML6_SOFTLOCK,(None,None,'softlock_stocks_catboost_071226',0.63,55,3.0,0,179,163,51,105,35,60,58,41,80,2.65,),None)
 # ws = (UEG7_LOVERDUCK,[])
 # ws = (DebugMean,[])
 cegt = CheckTETrader(

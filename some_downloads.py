@@ -3,6 +3,7 @@ from datetime import date,timedelta
 
 from loaders.ApiMoexLoader import ApiMoexLoader
 from datetime import date,timedelta
+# # start_date = '2025-02-01'
 
 today = date.today()
 start_date = str(today - timedelta(days=30))
@@ -10,7 +11,6 @@ end_date = None
 
 # start_date = str(today - timedelta(days=300))
 # end_date = str(today - timedelta(days=30))
-# # start_date = '2025-02-01'
 
 
 tickers = (
@@ -27,7 +27,7 @@ tickers = (
 #     'PRMD','LSRG','SOFL','MTLR','APTK','HYDR',
 
 #     )
-# tickers = ('AFLT',)
+# tickers = ('SBER','RUAL','TATN','ROSN','MTLR','MAGN',)
 folder_save = '_data_for_tests\data_stock_1m'
 for ticker in tickers:
     # loader = ApiMoexLoader(ticker,'RFUD','forts','futures')

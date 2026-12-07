@@ -61,6 +61,8 @@ class BaseMLTE(BaseTE):
 
         bundle = _MODEL_CACHE[cache_key]
         self.model = bundle['model']
+        if hasattr(self.model, 'n_jobs'):
+            self.model.n_jobs = 1
         self.feature_cols = bundle['feature_cols']
         self.classes_ = list(getattr(self.model, 'classes_', bundle.get('classes', [])))
 
