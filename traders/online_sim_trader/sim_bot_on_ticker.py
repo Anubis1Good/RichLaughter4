@@ -121,14 +121,10 @@ sim_bots_single_weekdays = {
         ],
         'FEES': [
             (PTE26_JUNKRAT,(None,None,43,1,15,9,100,0.95,),None),
-            # (WTE7_PARADOX2,(None,None,107,0.5,14,1.9,),None),
             (STEML3_RAPTOR,(None,None,'0512_raptor3_stocks_5m',0.57,55,3.0,55,200,43,0,),None),
             (PTE17_AIUR,(None,None,58,53,134,5,49,1,200,0.6,),None),
             (LTE1_IGOGOSHA2,(None,16,182,26,'rsi_tw',18,0.04,72,200,),None),
-            # (WTE4_DOG,(None,21,9,17,),None),
             (PTE17_ALDERA,(None,14,26,28,24,147,5,200,184,2,),None),
-            # (STEML4_SMCVSA,(None,27,'AFLT_smc_vsa_5m',0.5,26,16,16,0.006,0.003,),None),
-            # (UTE9_GRAVY2,(None,None,29,0.69,4,0.46,0.95,0,),None),
             (STEML2_TUNNELER,(None,14,88,'std',1.8,0.313,),None),
             (STEML5_APEX,(None,None,'apex5_stocks_rf_071226',0.73,55,3.0,7,174,0,),None),
             (STEML6_SOFTLOCK,(None,17,'softlock_stocks_hgb_071226',0.74,55,3.0,0,27,169,144,27,88,200,82,199,27,2.25,),None),
@@ -149,6 +145,11 @@ sim_bots_single_weekdays = {
             (LTE2_FENNEC,(None,63,175,2.8,42,48,43,1.6,1,),None),
             (STEML6_SOFTLOCK,(None,63,'softlock_stocks_hgb_071226',0.59,55,3.0,0,32,165,149,47,103,16,92,53,65,0.6,),None),
             (STEML5_APEX,(None,None,'apex5_stocks_dt_071226',0.6,55,3.0,9,197,0,),None),
+            (LTE5a_MORIA, (None, None, 1, 6, 0.08, 0.65, 12, 40, 0.25, 3.5, 2500, 15, 2, 0), None),
+            (LTE5b_SMEAGOL, (None, None, 1, 80, 20, 4, 0.65, 12.0, 3.5, 3000, 18, 3, 3, 15, 0), None),
+            (LTE5c_NAZGUL, (None, None, 1, 0, 60, 20, 0.65, 0.20, 5, 4, 3000, 3.5, 20, 25, 0), None),
+            (LTE5d_GANDALF, (None, 22, 1, 0.88, 1.0, 0.25, 20, 1.5, 0.35, 0), None),
+            (LTE5e_BALROG, (None, 22, 1, 15, 12, 0.92, 1.5, 0.25, 1, 0), None),
 
 
         ],
@@ -164,7 +165,10 @@ sim_bots_single_weekdays = {
             (PTE13_DUNE,(None,51,9,121,126,37,0.38,200,146,0.15,),None),
             (LTE2_LYNX,(None,None,191,2.5,135,0.5,1,),None),
             (STEML6_SOFTLOCK,(None,None,'softlock_stocks_catboost_071226',0.61,55,3.0,0,121,113,172,147,12,109,80,161,29,2.4,),None),
-
+            (LTE5a_MORIA, (None, None, 1, 5, 0.10, 0.70, 12, 40, 0.25, 3.5, 500, 14, 2, 0), None),
+            (LTE5c_NAZGUL, (None, None, 1, 0, 60, 20, 0.65, 0.20, 4, 3, 600, 3.5, 16, 20, 0), None),
+            (LTE5d_GANDALF, (None, 16, 1, 0.88, 1.2, 0.25, 20, 1.8, 0.40, 0), None),
+            (LTE5e_BALROG, (None, 16, 1, 15, 12, 0.92, 1.8, 0.25, 1, 0), None),
         ],
         'IRAO': [
             (STEML3_RAPTOR,(None,36,'AFLT_raptor3_stocks_5m',0.67,55,3.0,72,189,53,0,),None),
@@ -197,17 +201,11 @@ sim_bots_single_weekdays = {
             (STEML5_APEX,(None,None,'apex5_stocks_dt_071226',0.6,55,3.0,5,151,0,),None),
 
         ],
+        'LSNGP': [
+            (LTE5a_MORIA, (None, None, 1, 6, 0.10, 0.65, 12, 40, 0.25, 3.0, 20, 14, 3, 1), None),
+        ],
         'LSRG': [
-            # (WTE3_BATYA,(None,None,84,1.8,1,0,1,),None),
-            # (LTE1_IGOGOSHA2,(None,None,189,18,'mfi',18,0.21,9,200,),None),
-            # (PTE4_U4,(None,None,102,152,12,200,'VC','mfi',22,0.27,),None),
-            # (WTE8_MOUSE,(None,32,22,6,30,28,19,17,8,76,200,0.33,),None),
-            # (STEML4_SMCVSA,(None,None,'AFLT_smc_vsa_5m',0.45,19,10,16,0.006,0.003,),None),
-            # (UTE9_GRAVY2,(None,42,64,0.76,6,0.04,0.7,0,),None),
-            # (LTE2_LYNX,(None,42,197,2.2,95,1.9,0,),None),
             (LTE2_DRINKER,(None,None,106,1.1,12,46,9,0,),None),
-            # (PTE14_RENEGADE,(None,None,60,43,80,5,44,96,),None),
-            # (UTE9_MEDIUM,(None,33,137,2.4,0.22,98,68,200,6,),None),
             (STEML6_SOFTLOCK,(None,33,'softlock_stocks_lgbm_071226',0.75,55,3.0,0,65,133,84,66,195,101,67,47,54,1.65,),None),
 
 
@@ -228,6 +226,29 @@ sim_bots_single_weekdays = {
 
 
         ],
+        'MRKC': [
+            (LTE5a_MORIA, (None, None, 1, 4, 0.12, 0.70, 12, 40, 0.25, 3.5, 250, 12, 2, 0), None),
+            (LTE5d_GANDALF, (None, 10, 1, 0.88, 1.5, 0.30, 20, 1.8, 0.40, 0), None),
+        ],
+        'MRKP': [
+            (LTE5a_MORIA, (None, None, 1, 5, 0.10, 0.70, 12, 40, 0.25, 3.0, 12, 15, 2, 0), None),
+            (LTE5d_GANDALF, (None, 12, 1, 0.85, 1.5, 0.30, 20, 1.8, 0.40, 0), None),
+            (LTE5e_BALROG, (None, 12, 1, 5, 16, 0.90, 1.8, 0.30, 1, 0), None),
+        ],
+        'MRKV': [
+            (LTE5a_MORIA, (None, None, 1, 5, 0.12, 0.65, 12, 40, 0.25, 3.5, 50, 14, 2, 1), None),
+            (LTE5d_GANDALF, (None, 12, 1, 0.88, 1.5, 0.30, 20, 1.8, 0.40, 0), None),
+        ],
+        'MRKZ': [
+            (LTE5a_MORIA, (None, None, 1, 3, 0.11, 0.70, 12, 40, 0.25, 3.5, 140, 12, 1, 0), None),
+            (LTE5d_GANDALF, (None, 10, 1, 0.88, 1.5, 0.30, 20, 1.8, 0.40, 0), None),
+        ],
+        'MSRS': [
+            (LTE5a_MORIA, (None, None, 1, 4, 0.11, 0.70, 12, 40, 0.25, 3.0, 50, 14, 2, 0), None),
+            (LTE5d_GANDALF, (None, 12, 1, 0.88, 1.5, 0.30, 20, 1.8, 0.40, 0), None),
+        ],
+
+
         'MTLR': [
             (LTE2_HOTS,(None,None,8,3.0,5,41,46,1,),None),
             # (LTE2_DRG,(None,25,83,2.0,5,41,43,0,),None),
@@ -263,16 +284,16 @@ sim_bots_single_weekdays = {
             (UTE9_GRAVY2,(None,None,30,0.93,4,0.46,1.25,0,),None),
             (UTE9_POLITICIAN,(None,23,27,0.94,10,0.47,0,150,7,),None),
             (STEML3_RAPTOR,(None,20,'0512_raptor3_stocks_5m',0.53,55,3.0,119,125,38,0,),None),
-            # (STEML2_TUNNELER,(None,None,47,'std',0.1,0.22,),None),
-            # (UTE9_MEDIUM,(None,21,5,5.4,0.09,134,66,200,16,),None),
             (PTE11_SHIZUKAMARIKAWA,(None,None,34,161,0.7,0.8,61,20,'uo','s',23,200,18,11,47,38,48,0,20,0,),None),
             (UTE6_SURVIVALIST,(None,None,136,11,1.7,0,2.0,191,16,0,),None),
-            # (UTE9_ASTRAL,(None,None,31,2.8,0.09,),None),
             (UTE9_TRACKER,(None,None,41,8.7,0.16,196,62,200,17,),None),
             (LTE1_IGOGOSHA2,(None,None,42,44,'rsi_tw',25,0.34,8,200,),None),
             (STEML6_SOFTLOCK,(None,None,'softlock_stocks_lgbm_071226',0.58,55,3.0,0,161,116,171,137,111,82,22,169,26,0.6,),None),
             (STEML5_APEX,(None,19,'apex5_stocks_dt_071226',0.57,55,3.0,5,123,0,),None),
-
+            (LTE5a_MORIA, (None, None, 1, 3, 0.14, 0.75, 12, 40, 0.25, 3.5, 300, 10, 1, 1), None),
+            (LTE5b_SMEAGOL, (None, None, 1, 80, 10, 4, 0.65, 12.0, 3.5, 500, 12, 3, 1, 4, 1), None),
+            (LTE5d_GANDALF, (None, 6, 1, 0.88, 1.5, 0.25, 20, 1.8, 0.40, 1), None),
+            (LTE5e_BALROG, (None, 6, 1, 5, 16, 0.92, 1.8, 0.25, 1, 1), None),
         ],
         'OZPH': [
             (UTE9_POLITICIAN,(None,None,144,0.78,8,0.45,0,195,44,),None),
@@ -325,13 +346,13 @@ sim_bots_single_weekdays = {
             (PTE17_ZEALOT,(None,51,19,5,158,145,22,200,),None),
             (LTE2_DRG,(None,26,188,2.0,9,48,49,0,),None),
             (PTE17_PHOENIX,(None,26,160,42,196,12,40,0,200,),None),
-            # (STEML4_SMCVSA,(None,None,'AFLT_smc_vsa_5m',0.46,36,125,16,0.006,0.003,),None),
             (WTE8_MOUSE,(None,60,141,13,44,74,189,39,42,12,200,0.36,),None),
             (PTE11_RAYMIYAMOTO,(None,25,50,24,0.9,0.8,49,178,'uo','uo',5,200,117,83,46,50,8,11,0,18,),None),
             (PTE14_RWDDCr,(None,None,11,47,66,141,200,),None),
             (STEML3_RAPTOR,(28,27,'AFLT_raptor3_stocks_5m',0.67,55,3.0,162,169,94,0,),None),
             (STEML6_SOFTLOCK,(None,None,'softlock_stocks_hgb_071226',0.71,55,3.0,0,105,81,195,81,94,60,82,75,13,1.55,),None),
-
+            (LTE5b_SMEAGOL, (None, None, 1, 80, 20, 4, 0.65, 12.0, 3.5, 4000, 18, 3, 3, 18, 0), None),
+            (LTE5c_NAZGUL, (None, None, 1, 0, 60, 20, 0.65, 0.20, 5, 4, 4000, 3.5, 20, 25, 0), None),
 
         ],
         'RTKM': [
@@ -361,7 +382,7 @@ sim_bots_single_weekdays = {
             (LTE3a_LOTR,(None,None,74,22,19,200,),None),
             (LTE2_LYNX,(None,None,192,1.4,17,0.6,0,),None),
             (STEML6_SOFTLOCK,(None,None,'softlock_stocks_catboost_071226',0.61,55,3.0,0,113,96,73,73,71,179,97,18,26,1.75,),None),
-
+            (LTE5d_GANDALF, (None, 4, 1, 0.88, 1.5, 0.25, 20, 1.8, 0.40, 0), None),
 
         ],
         'RUAL': [
@@ -392,7 +413,8 @@ sim_bots_single_weekdays = {
             (LTE1_IGOGOSHA2,(None,182,106,163,'cci',20,0.01,40,200,),None),
             (STEML6_SOFTLOCK,(None,147,'softlock_stocks_lgbm_071226',0.69,55,3.0,0,99,188,198,26,41,21,57,175,37,0.8,),None),
             (STEML5_APEX,(None,101,'apex5_stocks_dt_071226',0.67,55,3.0,44,127,0,),None),
-
+            (LTE5c_NAZGUL, (None, None, 1, 0, 60, 20, 0.65, 0.20, 8, 5, 15000, 3.5, 25, 45, 0), None),
+            (LTE5e_BALROG, (None, 35, 1, 15, 12, 0.94, 1.0, 0.15, 1, 0), None),
 
         ],
         'SBERP': [
@@ -470,7 +492,8 @@ sim_bots_single_weekdays = {
             (UTE9_MEDIUM,(None,81,5,0.8,0.05,5,140,200,41,),None),
             (LTE3a_LOTR,(None,76,22,54,22,200,),None),
             (STEML6_SOFTLOCK,(None,None,'softlock_stocks_hgb_071226',0.63,55,3.0,0,49,39,25,172,33,11,10,76,36,2.45,),None),
-
+            (LTE5b_SMEAGOL, (None, None, 1, 80, 20, 4, 0.65, 12.0, 3.5, 4000, 18, 3, 3, 20, 1), None),
+            (LTE5c_NAZGUL, (None, None, 1, 0, 60, 20, 0.65, 0.20, 6, 4, 4000, 3.5, 20, 28, 1), None),
 
         ],
         'SPBE': [
