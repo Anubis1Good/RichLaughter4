@@ -73,9 +73,16 @@ class CscalpClient:
     def get_ticks(self, slot: str, ticker: str, limit: int = 500) -> pd.DataFrame:
         data = self._request("GET", "/ticks", params={"slot": slot, "ticker": ticker, "limit": limit})
         df = pd.DataFrame(data)
-        if not df.empty and "time" in df.columns:
-            df["time"] = pd.to_datetime(df["time"].astype(str).str.rstrip("Z"), format="ISO8601")
+        if not df.empty:
+            if "time" in df.columns:
+                df["time"] = pd.to_datetime(df["time"].astype(str).str.rstrip("Z"), format="ISO8601")
+            if "price" in df.columns:
+                df["price"] = pd.to_numeric(df["price"], errors="coerce")
+            for col in ("amount", "volume"):
+                if col in df.columns:
+                    df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
         return df
+
 
     def get_clusters(self, slot: str, ticker: str, tf_minutes: int = 5, limit: int = 50) -> pd.DataFrame:
         data = self._request("GET", "/clusters", params={

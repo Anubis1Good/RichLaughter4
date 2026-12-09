@@ -277,31 +277,79 @@ class OnlineSimTrader:
                         orders.append({'side': 'BUY', 'amount': abs(current_amount), 'price': buy_p})
                 return orders
 
-            if 'level' in action and levels:
+            if action == 'ladder_level' and isinstance(levels, dict) and 'ladder_orders' in levels:
+                return [
+                    {
+                        'side': side,
+                        'amount': int(amt) * lot,
+                        'price': round(round(float(price) / book.step) * book.step, book.decimals),
+                    }
+                    for side, amt, price in levels['ladder_orders']
+                    if int(amt) > 0 and price is not None and float(price) > 0
+                ]
+
+            if 'level' in action:
+                if not levels:
+                    return []
+
+                cur_amt = current_amount
                 parts = action.split('_')
                 type_act, dir_act = parts[0], parts[1]
-                clean_lvls = [round(round(float(l) / book.step) * book.step, book.decimals) for l in levels if l and l > 0]
-                buy_c = [l for l in clean_lvls if l < bask]
-                sell_c = [l for l in clean_lvls if l > bbid]
-                buy_p = max(buy_c) if buy_c else None
-                sell_p = min(sell_c) if sell_c else None
+                buy_p = None
+                sell_p = None
+
+                if isinstance(levels, dict):
+                    raw_b = levels.get('buy_level')
+                    raw_s = levels.get('sell_level')
+                    if raw_b is not None and float(raw_b) > 0:
+                        cand_b = round(round(float(raw_b) / book.step) * book.step, book.decimals)
+                        if cand_b < bask:
+                            buy_p = cand_b
+                    if raw_s is not None and float(raw_s) > 0:
+                        cand_s = round(round(float(raw_s) / book.step) * book.step, book.decimals)
+                        if cand_s > bbid:
+                            sell_p = cand_s
+                else:
+                    clean_lvls = [
+                        round(round(float(l) / book.step) * book.step, book.decimals)
+                        for l in levels
+                        if l is not None and float(l) > 0
+                    ]
+                    buy_c = [l for l in clean_lvls if l < bask]
+                    sell_c = [l for l in clean_lvls if l > bbid]
+                    buy_p = max(buy_c) if buy_c else None
+                    sell_p = min(sell_c) if sell_c else None
+
                 orders = []
-                if type_act in ('spred', 'open'):
-                    if dir_act in ('long', 'all') and current_amount < lot and buy_p:
-                        orders.append({'side': 'BUY', 'amount': lot - current_amount, 'price': buy_p})
-                    if dir_act in ('short', 'all') and current_amount > -lot and sell_p:
-                        orders.append({'side': 'SELL', 'amount': lot + current_amount, 'price': sell_p})
-                if type_act in ('spred', 'close'):
-                    if dir_act == 'long' and current_amount > 0 and sell_p:
-                        orders.append({'side': 'SELL', 'amount': abs(current_amount), 'price': sell_p})
-                    elif dir_act == 'short' and current_amount < 0 and buy_p:
-                        orders.append({'side': 'BUY', 'amount': abs(current_amount), 'price': buy_p})
-                    elif type_act == 'close' and dir_act == 'all':
-                        if current_amount > 0 and sell_p:
-                            orders.append({'side': 'SELL', 'amount': abs(current_amount), 'price': sell_p})
-                        elif current_amount < 0 and buy_p:
-                            orders.append({'side': 'BUY', 'amount': abs(current_amount), 'price': buy_p})
+                if type_act == 'spred':
+                    if dir_act == 'long':
+                        if cur_amt < lot and buy_p is not None:
+                            orders.append({'side': 'BUY', 'amount': lot - cur_amt, 'price': buy_p})
+                        if cur_amt > 0 and sell_p is not None:
+                            orders.append({'side': 'SELL', 'amount': cur_amt, 'price': sell_p})
+                    elif dir_act == 'short':
+                        if cur_amt > -lot and sell_p is not None:
+                            orders.append({'side': 'SELL', 'amount': lot + cur_amt, 'price': sell_p})
+                        if cur_amt < 0 and buy_p is not None:
+                            orders.append({'side': 'BUY', 'amount': abs(cur_amt), 'price': buy_p})
+                    else:  # 'all'
+                        if cur_amt < lot and buy_p is not None:
+                            orders.append({'side': 'BUY', 'amount': lot - cur_amt, 'price': buy_p})
+                        if cur_amt > -lot and sell_p is not None:
+                            orders.append({'side': 'SELL', 'amount': lot + cur_amt, 'price': sell_p})
+                elif type_act == 'open':
+                    if dir_act in ('long', 'all') and cur_amt < lot and buy_p is not None:
+                        orders.append({'side': 'BUY', 'amount': lot - cur_amt, 'price': buy_p})
+                    if dir_act in ('short', 'all') and cur_amt > -lot and sell_p is not None:
+                        orders.append({'side': 'SELL', 'amount': lot + cur_amt, 'price': sell_p})
+                else:  # 'close'
+                    if dir_act in ('long', 'all') and cur_amt > 0 and sell_p is not None:
+                        orders.append({'side': 'SELL', 'amount': abs(cur_amt), 'price': sell_p})
+                    if dir_act in ('short', 'all') and cur_amt < 0 and buy_p is not None:
+                        orders.append({'side': 'BUY', 'amount': abs(cur_amt), 'price': buy_p})
                 return orders
+
+
 
             if action in ('close_long', 'stop_close_long') and current_amount > 0:
                 return [{'side': 'SELL', 'amount': abs(current_amount), 'price': None}]
@@ -316,6 +364,7 @@ class OnlineSimTrader:
             if action == 'open_short' and current_amount != -lot:
                 diff = -lot - current_amount
                 return [{'side': 'BUY' if diff > 0 else 'SELL', 'amount': abs(diff), 'price': None}]
+
 
         return []
 
@@ -467,7 +516,15 @@ class OnlineSimTrader:
                 if 'orders' in needs:
                     tdata['orders'] = bot['books'][main_ticker].get_orders_payload()
                 if 'clusters' in needs:
-                    tdata['clusters'] = self._get_cached_clusters(slot, main_ticker, bot['tf'])
+                    cl_req = needs['clusters']
+                    if isinstance(cl_req, tuple):
+                        cl_ticker = cl_req[0]
+                        cl_tf = int(cl_req[1]) if len(cl_req) > 1 else bot['tf']
+                    else:
+                        cl_ticker = cl_req
+                        cl_tf = bot['tf']
+                    tdata['clusters'] = self.client.get_clusters(slot, cl_ticker, tf_minutes=cl_tf, limit=50)
+
 
                 # 3. Получаем решение стратегии и синхронизируем виртуальные лимитки
                 pdata = te.preprocessing(tdata)

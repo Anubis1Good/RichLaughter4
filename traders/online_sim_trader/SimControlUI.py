@@ -3,7 +3,7 @@ import subprocess
 from PyQt5.QtCore import QProcess
 from PyQt5.QtWidgets import (
     QApplication, QWidget, QPushButton, QVBoxLayout, QHBoxLayout,
-    QLabel, QComboBox, QCheckBox
+    QLabel, QComboBox, QCheckBox, QMessageBox
 )
 from traders.online_sim_trader.sim_sgs import sim_pc_groups
 from traders.online_sim_trader.sim_bot_on_ticker import sim_profiles
@@ -13,7 +13,7 @@ class SimControlWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('OnlineSimTrader Control')
-        self.resize(450, 410)
+        self.resize(450, 460)
         self.sim_process = None
         self.aux_process = None
 
@@ -49,6 +49,8 @@ class SimControlWindow(QWidget):
         self.btn_force_x5.setStyleSheet("background-color: #8B1E1E;")
         self.btn_report = QPushButton("📊 Собрать отчёт Excel + графики")
         self.btn_report.setStyleSheet("background-color: #2E4A7D;")
+        self.btn_clean_db = QPushButton("🧹 Очистить БД от старых роботов")
+        self.btn_clean_db.setStyleSheet("background-color: #4A5568;")
 
         layout.addWidget(self.status_lbl)
         layout.addLayout(selectors_row)
@@ -57,6 +59,7 @@ class SimControlWindow(QWidget):
         layout.addWidget(self.btn_close_limit)
         layout.addWidget(self.btn_force_x5)
         layout.addWidget(self.btn_report)
+        layout.addWidget(self.btn_clean_db)
         self.setLayout(layout)
 
         self.btn_toggle.clicked.connect(self.toggle_sim)
@@ -82,6 +85,24 @@ class SimControlWindow(QWidget):
                 "Формирование отчёта..."
             )
         )
+        self.btn_clean_db.clicked.connect(self.confirm_and_clean_db)
+
+    def confirm_and_clean_db(self):
+        pc = self.pc_combo.currentText()
+        profile = self.profile_combo.currentText()
+        reply = QMessageBox.question(
+            self,
+            'Подтверждение очистки БД',
+            f"Удалить из базы 'sim_{pc}_{profile}.db' всех роботов и их сделки, которых больше нет в sim_bot_on_ticker.py?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No
+        )
+        if reply == QMessageBox.Yes:
+            self.run_aux(
+                'traders.online_sim_trader.clean_sim_db',
+                [pc, profile],
+                "Очистка БД от старых роботов..."
+            )
 
     def _kill_sim_process(self):
         if self.sim_process and self.sim_process.state() != QProcess.NotRunning:

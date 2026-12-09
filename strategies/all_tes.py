@@ -7,6 +7,7 @@ from strategies.LTEs.LTE1 import *
 from strategies.LTEs.LTE2 import *
 from strategies.LTEs.LTE3 import *
 from strategies.LTEs.LTE4_ai import *
+from strategies.LTEs.LTE5 import *
 from strategies.WTEs.WTE1_9 import *
 from strategies.WTEs.WTE10_19 import *
 from strategies.WTEs.WTE11_ai import *

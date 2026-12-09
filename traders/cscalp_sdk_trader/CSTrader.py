@@ -300,7 +300,15 @@ class CSTrader:
                 tdata['orders'] = orders_info
             
             if 'clusters' in needs:
-                tdata['clusters'] = self.client.get_clusters(slot, ticker, tf_minutes=tf, limit=50)
+                cl_req = needs['clusters']
+                if isinstance(cl_req, tuple):
+                    cl_ticker = cl_req[0]
+                    cl_tf = int(cl_req[1]) if len(cl_req) > 1 else bot['tf']
+                else:
+                    cl_ticker = cl_req
+                    cl_tf = bot['tf']
+                tdata['clusters'] = self.client.get_clusters(slot, cl_ticker, tf_minutes=cl_tf, limit=50)
+
 
 
         return tdata
@@ -414,15 +422,11 @@ class CSTrader:
         action: str,
         current_amount: int,
         bp: Dict[str, Any],
-        levels: List[float],
+        levels: Any,
     ) -> List[Dict[str, Any]]:
-        """Формирует заявки по ценовым уровням из pdata['levels'] ('spred_all_level', 'open_long_level' и т.д.)."""
+        """Формирует заявки по ценовым уровням из pdata['levels'] (поддерживает и list, и dict)."""
         if not levels:
             return []
-
-        parts = action.split('_')
-        type_action = parts[0]   # 'spred', 'open', 'close'
-        dir_action = parts[1]    # 'long', 'short', 'all'
 
         step = bot['step']
         decimals = bot['decimals']
@@ -433,16 +437,48 @@ class CSTrader:
         if bbid <= 0 or bask <= 0 or bask < bbid:
             return []
 
-        # Округляем уровни до шага цены инструмента
-        clean_levels = [round(round(float(lvl) / step) * step, decimals) for lvl in levels if lvl is not None and lvl > 0]
+        # Поддержка лесенки ордеров ('ladder_level')
+        if action == 'ladder_level' and isinstance(levels, dict) and 'ladder_orders' in levels:
+            return [
+                {
+                    'side': side,
+                    'amount': int(amt) * lot,
+                    'price': round(round(float(price) / step) * step, decimals),
+                }
+                for side, amt, price in levels['ladder_orders']
+                if int(amt) > 0 and price is not None and float(price) > 0
+            ]
 
-        # Для покупки берем ближайший уровень строго ниже bask (мейкерская лимитка без удара в рынок)
-        buy_candidates = [lvl for lvl in clean_levels if lvl < bask]
-        buy_price = max(buy_candidates) if buy_candidates else None
+        parts = action.split('_')
+        type_action = parts[0]   # 'spred', 'open', 'close'
+        dir_action = parts[1]    # 'long', 'short', 'all'
 
-        # Для продажи берем ближайший уровень строго выше bbid (мейкерская лимитка без удара в рынок)
-        sell_candidates = [lvl for lvl in clean_levels if lvl > bbid]
-        sell_price = min(sell_candidates) if sell_candidates else None
+        buy_price = None
+        sell_price = None
+
+        if isinstance(levels, dict):
+            raw_b = levels.get('buy_level')
+            raw_s = levels.get('sell_level')
+            if raw_b is not None and float(raw_b) > 0:
+                cand_b = round(round(float(raw_b) / step) * step, decimals)
+                if cand_b < bask:
+                    buy_price = cand_b
+            if raw_s is not None and float(raw_s) > 0:
+                cand_s = round(round(float(raw_s) / step) * step, decimals)
+                if cand_s > bbid:
+                    sell_price = cand_s
+        else:
+            # Старый формат: список уровней [lvl1, lvl2, ...]
+            clean_levels = [
+                round(round(float(lvl) / step) * step, decimals)
+                for lvl in levels
+                if lvl is not None and float(lvl) > 0
+            ]
+            buy_candidates = [lvl for lvl in clean_levels if lvl < bask]
+            buy_price = max(buy_candidates) if buy_candidates else None
+
+            sell_candidates = [lvl for lvl in clean_levels if lvl > bbid]
+            sell_price = min(sell_candidates) if sell_candidates else None
 
         orders: List[Dict[str, Any]] = []
 
@@ -478,6 +514,7 @@ class CSTrader:
         return orders
 
 
+
     def _work_action(
         self,
         slot: str,
@@ -498,8 +535,19 @@ class CSTrader:
         elif isinstance(action, str):
             if 'step' in action:
                 desired_orders = self._step_action_to_orders(bot, action, current_amount, bp)
+            elif action == 'ladder_level' and isinstance(levels, dict) and 'ladder_orders' in levels:
+                desired_orders = [
+                    {
+                        'side': side,
+                        'amount': int(amt) * lot,
+                        'price': round(round(float(price) / bot['step']) * bot['step'], bot['decimals']),
+                    }
+                    for side, amt, price in levels['ladder_orders']
+                    if int(amt) > 0 and price is not None and float(price) > 0
+                ]
+
             elif 'level' in action:
-                desired_orders = self._level_action_to_orders(bot, action, current_amount, bp, levels or [])
+                desired_orders = self._level_action_to_orders(bot, action, current_amount, bp, levels)
             elif action in ('close_long', 'stop_close_long'):
                 if current_amount > 0:
                     desired_orders = self._target_amount_to_orders(current_amount, 0)

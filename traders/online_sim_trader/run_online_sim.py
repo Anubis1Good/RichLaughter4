@@ -52,4 +52,4 @@ if __name__ == '__main__':
         print("[run_online_sim] Все виртуальные позиции полностью закрыты лимитками.", flush=True)
     else:
         print(f"[run_online_sim] >>> СИМУЛЯЦИЯ ЗАПУЩЕНА ({pc_name} | {profile_name}) <<<", flush=True)
-        trader.run_forever(poll_interval=0.5)
+        trader.run_forever(poll_interval=1.5)
