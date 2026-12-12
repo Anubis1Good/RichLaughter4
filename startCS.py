@@ -2,11 +2,12 @@ import shutil
 from PyQt5.QtCore import QThread, pyqtSignal, QMutex
 from PyQt5.QtWidgets import (
     QApplication, QWidget, QListWidget, QPushButton,
-    QHBoxLayout, QVBoxLayout, QLabel, QCheckBox
+    QHBoxLayout, QVBoxLayout, QLabel, QCheckBox, QComboBox
 )
 
 from traders.cscalp_sdk_trader.CSTrader import CSTrader
 from traders.cscalp_sdk_trader.sgs import pc_groups
+from traders.cscalp_sdk_trader.bot_on_ticker import cs_profiles
 
 ERROR_FOLDER = '_logs/error_logs_CSTrader'
 
@@ -14,9 +15,10 @@ ERROR_FOLDER = '_logs/error_logs_CSTrader'
 class CSTradeWorker(QThread):
     status_signal = pyqtSignal(str)
 
-    def __init__(self, group_key: str, debug_mode: bool = True, poll_ms: int = 500):
+    def __init__(self, group_key: str, profile_key: str = 'WEEKDAYS', debug_mode: bool = True, poll_ms: int = 500):
         super().__init__()
         self.group_key = group_key
+        self.profile_key = profile_key
         self.debug_mode = debug_mode
         self.poll_ms = poll_ms
         self._lock = QMutex()
@@ -34,20 +36,19 @@ class CSTradeWorker(QThread):
         try:
             shutil.rmtree(ERROR_FOLDER, ignore_errors=True)
             group_cfg = pc_groups[self.group_key]
-            self.status_signal.emit(f"Подключение ({self.group_key})...")
+            self.status_signal.emit(f"Подключение ({self.group_key} | {self.profile_key})...")
 
-            trader = CSTrader(group_cfg, debug_mode=self.debug_mode)
+            trader = CSTrader(group_cfg, profile_name=self.profile_key, debug_mode=self.debug_mode)
 
             self._lock.lock()
             trader.set_force_mode(self._pending_force_mode)
             self.trader = trader
             self._lock.unlock()
 
-            self.status_signal.emit(f"Торгуем: {self.group_key}")
+            self.status_signal.emit(f"Торгуем: {self.group_key} [{self.profile_key}]")
 
             while not self.isInterruptionRequested():
                 self.trader.run_once()
-                # Дробим паузу на шаги по 50 мс для мгновенной реакции на StopTrade
                 steps = max(1, self.poll_ms // 50)
                 for _ in range(steps):
                     if self.isInterruptionRequested():
@@ -63,7 +64,7 @@ class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('StartCS (CScalp SDK)')
-        self.resize(650, 420)
+        self.resize(650, 450)
 
         self.init_btn_style = """
             QPushButton {
@@ -113,6 +114,19 @@ class MainWindow(QWidget):
                 background-color: #6C0AAB;
                 border: 1px solid #999;
             }}
+            QComboBox {{
+                background-color: #009B95;
+                color: white;
+                border-radius: 5px;
+                padding: 8px;
+                font-size: 16px;
+                font-weight: bold;
+            }}
+            QComboBox QAbstractItemView {{
+                background-color: #FFFFFF;
+                color: #003B38;
+                selection-background-color: #009B95;
+            }}
             QLabel {{
                 background-color: #009B95;
                 qproperty-alignment: 'AlignCenter';
@@ -140,6 +154,10 @@ class MainWindow(QWidget):
 
         self.cur_sg = list(pc_groups.keys())[0]
         self.sg_lbl = QLabel(text=f"Группа: {self.cur_sg}")
+
+        self.profile_combo = QComboBox()
+        self.profile_combo.addItems(list(cs_profiles.keys()))
+
         self.status_lbl = QLabel(text="Статус: Ожидание")
 
         self.debug_chk = QCheckBox("Debug Mode (чёрный ящик)")
@@ -149,7 +167,6 @@ class MainWindow(QWidget):
         self.stop_btn = QPushButton(text='StopTrade')
         self.stop_btn.setDisabled(True)
 
-        # Две кнопки управления режимами закрытия
         self.only_close_btn = QPushButton(text='Only Close (-2)')
         self.only_close_btn.setCheckable(True)
 
@@ -157,6 +174,7 @@ class MainWindow(QWidget):
         self.force_close_btn.setCheckable(True)
 
         line2.addWidget(self.sg_lbl)
+        line2.addWidget(self.profile_combo)
         line2.addWidget(self.status_lbl)
         line2.addWidget(self.debug_chk)
         line2.addWidget(self.trader_btn)
@@ -220,7 +238,8 @@ class MainWindow(QWidget):
         if self.worker and self.worker.isRunning():
             return
 
-        self.worker = CSTradeWorker(self.cur_sg, debug_mode=self.debug_chk.isChecked())
+        selected_profile = self.profile_combo.currentText()
+        self.worker = CSTradeWorker(self.cur_sg, profile_key=selected_profile, debug_mode=self.debug_chk.isChecked())
         self.worker.set_force_mode(self._get_selected_force_mode())
         self.worker.status_signal.connect(self.status_lbl.setText)
         self.worker.finished.connect(self.on_worker_finished)
@@ -231,6 +250,7 @@ class MainWindow(QWidget):
         self.trader_btn.setDisabled(True)
         self.stop_btn.setDisabled(False)
         self.list_sgs.setDisabled(True)
+        self.profile_combo.setDisabled(True)
         self.debug_chk.setDisabled(True)
 
     def on_worker_finished(self):
@@ -239,6 +259,7 @@ class MainWindow(QWidget):
         self.trader_btn.setDisabled(False)
         self.stop_btn.setDisabled(True)
         self.list_sgs.setDisabled(False)
+        self.profile_combo.setDisabled(False)
         self.debug_chk.setDisabled(False)
         self.status_lbl.setText("Статус: Остановлен")
         print('Trading has been stopped')

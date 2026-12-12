@@ -2,7 +2,7 @@
 from optimization.OptimizatorOptuna import OptimizatorOptuna
 from optimization.optuna_grops.main_groups import group, max_period
 # from optimization.optuna_grops.best_groups import group, max_period
-from optimization.optuna_grops.exp_groups import group, max_period
+# from optimization.optuna_grops.exp_groups import group, max_period
 # from optimization.optuna_grops.ml_groups import group, max_period
 # from optimization.optuna_grops.spread_groups import group, max_period
 from testing.test_constants import *
@@ -17,10 +17,10 @@ trials = 200
 # trials = 50
 save_cores = 0
 save_cores = 2
-bottom_limit = 90
-top_limit = 600
-# top_limit = 150
-# top_limit = 2000
+bottom_limit = 60
+top_limit = 400
+# top_limit = 40
+# top_limit = 200
 test_folder = '_data_for_tests/data_stock_5m'
 # test_folder = '_data_for_tests/data_small'
 # test_folder = '_data_for_tests/data_stock_5m_spred'

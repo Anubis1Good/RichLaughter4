@@ -6,7 +6,7 @@ from datetime import date,timedelta
 # # start_date = '2025-02-01'
 
 today = date.today()
-start_date = str(today - timedelta(days=30))
+start_date = str(today - timedelta(days=20))
 end_date = None
 
 # start_date = str(today - timedelta(days=300))
@@ -21,6 +21,10 @@ tickers = (
 
     'AQUA','DATA','FESH','HYDR','IVAT','LSRG',
     'OGKB','OZPH','RNFT','RTKM','RTKMP','SELG',
+
+    'APTK','DELI','ELFV','ETLN','FIXR','LSNGP',
+    'MRKC','MRKP','MRKV','MRKZ','MSNG','MSRS',
+    'PRMD','SOFL','TGKA','FLOT','RENI','TRMK',
     )
 # tickers = (
 #     'OGKB','ETLN','TGKA','DELI','FIXR','VSEH',

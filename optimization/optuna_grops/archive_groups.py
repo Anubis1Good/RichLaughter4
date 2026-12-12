@@ -216,4 +216,15 @@ group = (
             (0,1),
         ]
     ),
+            (
+        PTE26_GAZLOWE, 
+        [
+            (min_period,max_period,1),
+            (0, 50, 1),
+            (0, 50, 1),
+            (min_period,max_period,1),
+            (min_period,max_period,1),
+            (0,50,1),
+        ]
+    ),
 )

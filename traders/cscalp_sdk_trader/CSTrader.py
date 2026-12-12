@@ -18,6 +18,7 @@ class CSTrader:
     def __init__(
         self,
         group_cfg: Dict[str, Dict[str, Tuple[int, int]]],
+        profile_name: str = 'WEEKDAYS',
         base_url: str = "http://localhost:7777",
         candles_limit: int = 201,
         close_on_time: bool = True,
@@ -25,6 +26,7 @@ class CSTrader:
         debug_mode: bool = False,
     ):
         self.client = CscalpClient(base_url=base_url)
+        self.profile_name = profile_name
         self.candles_limit = candles_limit
         self.close_on_time = close_on_time
         self.close_time = close_map[datetime.now().weekday()]
@@ -39,8 +41,12 @@ class CSTrader:
 
         for slot, tickers_dict in group_cfg.items():
             for ticker, (lot, tf) in tickers_dict.items():
+                te_cls, params, mode = init_trader(slot, ticker, profile=profile_name)
+                # Если в выбранном профиле для этого тикера не назначен робот (стоит BaseTE) — пропускаем лишнюю подписку!
+                if te_cls is BaseTE:
+                    continue
+
                 slots_to_subscribe.setdefault(slot, []).append(ticker)
-                te_cls, params, mode = init_trader(slot, ticker)
                 self.active_bots[(slot, ticker)] = {
                     'te_cls': te_cls,
                     'params': params,
@@ -51,15 +57,16 @@ class CSTrader:
                     'step': 0.01,
                     'decimals': 2,
                     'last_pos': 0,
-                    'last_signal': None,  # хранит последний непустой сигнал (pdata, raw_action, action, bp, orders)
-
+                    'last_signal': None,
                 }
 
+        print(f"[CSTrader] Загружен профиль '{self.profile_name}', активных роботов: {len(self.active_bots)}")
         self.trader_name = 'CSTrader'
         self.folder_error = '_logs/error_logs_CSTrader'
         os.makedirs(self.folder_error, exist_ok=True)
 
         self._init_connections_and_strategies(slots_to_subscribe)
+
 
     def set_force_mode(self, mode: Optional[int]):
         """Переключение режима с кнопок GUI: None (штатно), -2 (только закрытие), -1 (закрыть всё)."""
