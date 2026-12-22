@@ -13,7 +13,7 @@ class SimControlWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('OnlineSimTrader Control')
-        self.resize(450, 460)
+        self.resize(450, 490)
         self.sim_process = None
         self.aux_process = None
 
@@ -37,8 +37,13 @@ class SimControlWindow(QWidget):
         self.profile_combo = QComboBox()
         self.profile_combo.addItems(list(sim_profiles.keys()))
 
+        self.source_combo = QComboBox()
+        self.source_combo.addItems(['cscalp', 'cassandra'])
+        self.source_combo.setCurrentText('cassandra')
+
         selectors_row.addWidget(self.pc_combo)
         selectors_row.addWidget(self.profile_combo)
+        selectors_row.addWidget(self.source_combo)
 
         self.verbose_chk = QCheckBox("Подробный лог заявок (ORDER / CANCEL)")
         self.verbose_chk.setChecked(False)
@@ -66,7 +71,12 @@ class SimControlWindow(QWidget):
         self.btn_close_limit.clicked.connect(
             lambda: self.run_aux(
                 'traders.online_sim_trader.run_online_sim',
-                [self.pc_combo.currentText(), self.profile_combo.currentText(), 'close']
+                [
+                    self.pc_combo.currentText(),
+                    self.profile_combo.currentText(),
+                    'close',
+                    f'--source={self.source_combo.currentText()}',
+                ]
                 + (['--verbose'] if self.verbose_chk.isChecked() else []),
                 "Лимитное закрытие..."
             )
@@ -74,7 +84,11 @@ class SimControlWindow(QWidget):
         self.btn_force_x5.clicked.connect(
             lambda: self.run_aux(
                 'traders.online_sim_trader.force_close_sim',
-                [self.pc_combo.currentText(), self.profile_combo.currentText()],
+                [
+                    self.pc_combo.currentText(),
+                    self.profile_combo.currentText(),
+                    f'--source={self.source_combo.currentText()}',
+                ],
                 "Экстренное закрытие x5..."
             )
         )
@@ -118,6 +132,7 @@ class SimControlWindow(QWidget):
     def toggle_sim(self):
         pc = self.pc_combo.currentText()
         profile = self.profile_combo.currentText()
+        src = self.source_combo.currentText()
         if self.sim_process is None or self.sim_process.state() == QProcess.NotRunning:
             self.sim_process = QProcess(self)
             self.sim_process.setProcessChannelMode(QProcess.MergedChannels)
@@ -126,14 +141,17 @@ class SimControlWindow(QWidget):
             )
             self.sim_process.finished.connect(self.on_sim_stopped)
 
-            args = ['-u', '-m', 'traders.online_sim_trader.run_online_sim', pc, profile, 'run']
+            args = [
+                '-u', '-m', 'traders.online_sim_trader.run_online_sim',
+                pc, profile, 'run', f'--source={src}',
+            ]
             if self.verbose_chk.isChecked():
                 args.append('--verbose')
 
             self.sim_process.start(sys.executable, args)
             self.btn_toggle.setText("⏹ Остановить онлайн-симуляцию")
             self.btn_toggle.setStyleSheet("background-color: #A67C00;")
-            self.status_lbl.setText(f"Статус: Работает ({pc} | {profile})")
+            self.status_lbl.setText(f"Статус: Работает ({pc} | {profile} | {src})")
         else:
             self.status_lbl.setText("Статус: Остановка...")
             self._kill_sim_process()

@@ -5,14 +5,18 @@ from datetime import datetime
 from typing import Dict, List, Any, Optional, Tuple
 
 from strategies.BaseTE import BaseTE
+from traders.cassandra.CassandraClient import CassandraClient
 from traders.cscalp_sdk_trader.CscalpClient import CscalpClient
 from traders.cscalp_sdk_trader.bot_on_ticker import init_trader
 
 
 class CSTrader:
     """
-    Боевой трейдер для работы через локальный C# сервер CScalp SDK.
-    Использует декларативную синхронизацию заявок (sync_orders).
+    Боевой трейдер с одновременной поддержкой CScalp SDK и Cassandra REST API.
+    Маршрутизирует каждый слот на свой клиент по имени слота:
+    слоты с префиксом 'Cassandra:' (например, 'Cassandra:stock', 'Cassandra:forts', 'Cassandra:curr')
+    обслуживаются через CassandraClient (номер счёта берётся из .env / utils.settings),
+    остальные слоты — через CscalpClient.
     """
 
     def __init__(
@@ -24,8 +28,14 @@ class CSTrader:
         close_on_time: bool = True,
         close_map: tuple = ((21, 30), (21, 30), (21, 30), (21, 30), (21, 30), (17, 30), (17, 30)),
         debug_mode: bool = False,
+        cscalp_client: Optional[CscalpClient] = None,
+        cassandra_client: Optional[CassandraClient] = None,
     ):
-        self.client = CscalpClient(base_url=base_url)
+        self.base_url = base_url
+        self._cscalp_client: Optional[CscalpClient] = cscalp_client
+        self._cassandra_client: Optional[CassandraClient] = cassandra_client
+        self.slot_clients: Dict[str, Any] = {}
+
         self.profile_name = profile_name
         self.candles_limit = candles_limit
         self.close_on_time = close_on_time
@@ -67,6 +77,25 @@ class CSTrader:
 
         self._init_connections_and_strategies(slots_to_subscribe)
 
+    @staticmethod
+    def _is_cassandra_slot(slot: str) -> bool:
+        return slot.strip().lower().startswith('cassandra')
+
+    def _get_client(self, slot: str) -> Any:
+        if slot in self.slot_clients:
+            return self.slot_clients[slot]
+
+        if self._is_cassandra_slot(slot):
+            if self._cassandra_client is None:
+                self._cassandra_client = CassandraClient()
+            client = self._cassandra_client
+        else:
+            if self._cscalp_client is None:
+                self._cscalp_client = CscalpClient(base_url=self.base_url)
+            client = self._cscalp_client
+
+        self.slot_clients[slot] = client
+        return client
 
     def set_force_mode(self, mode: Optional[int]):
         """Переключение режима с кнопок GUI: None (штатно), -2 (только закрытие), -1 (закрыть всё)."""
@@ -78,20 +107,31 @@ class CSTrader:
             print("[CSTrader] Нет активных инструментов для запуска.")
             return
 
-        slots = list(slots_to_subscribe.keys())
-        print(f"[CSTrader] Ожидание готовности слотов: {slots}...")
-        self.client.wait_until_ready(slots, timeout_sec=30.0)
+        # Группируем слоты по экземпляру клиента (CScalp и Cassandra инициализируются независимо)
+        grouped_slots: Dict[int, Tuple[Any, List[str]]] = {}
+        for slot in slots_to_subscribe.keys():
+            cli = self._get_client(slot)
+            key = id(cli)
+            if key not in grouped_slots:
+                grouped_slots[key] = (cli, [])
+            grouped_slots[key][1].append(slot)
+
+        for cli, cli_slots in grouped_slots.values():
+            print(f"[CSTrader] Ожидание готовности слотов ({type(cli).__name__}): {cli_slots}...")
+            cli.wait_until_ready(cli_slots, timeout_sec=30.0)
 
         for slot, tickers in slots_to_subscribe.items():
-            self.client.subscribe(slot, tickers)
-            print(f"[CSTrader] Подписка оформлена: {slot} -> {tickers}")
+            cli = self._get_client(slot)
+            cli.subscribe(slot, tickers)
+            print(f"[CSTrader] Подписка оформлена ({type(cli).__name__}): {slot} -> {tickers}")
 
         for (slot, ticker), bot in self.active_bots.items():
+            cli = self._get_client(slot)
             deadline = time.time() + 15.0
             last_err = None
             while True:
                 try:
-                    bp = self.client.get_best_prices(slot, ticker)
+                    bp = cli.get_best_prices(slot, ticker)
                     if 'step' in bp and 'decimals' in bp and bp['step'] > 0:
                         break
                     last_err = f"Некорректный ответ bp: {bp}"
@@ -112,7 +152,7 @@ class CSTrader:
             mode = bot['mode']
             bot['te'] = te_cls(ticker, step, mode, *params)
             print(
-                f"[CSTrader] Инициализирован {slot}:{ticker} -> {te_cls.__name__} "
+                f"[CSTrader] Инициализирован {slot}:{ticker} [{type(cli).__name__}] -> {te_cls.__name__} "
                 f"(tf={bot['tf']}m, lot={bot['lot']}, step={step}, decimals={decimals})"
             )
 
@@ -172,7 +212,6 @@ class CSTrader:
             f.write(f"final_action: {final_action}\n")
             f.write("=" * 40 + "\n")
 
-
     # ================= ВРЕМЯ И БЕЗОПАСНОСТЬ =================
 
     def _check_time(self) -> int:
@@ -200,12 +239,12 @@ class CSTrader:
             return 1
         return 0
 
-
     def _get_pos_units_for_ticker(self, slot: str, ticker: str) -> int:
         sub_bot = self.active_bots.get((slot, ticker))
         if not sub_bot:
             return 0
-        pos_info = self.client.get_position(slot, ticker)
+        cli = self._get_client(slot)
+        pos_info = cli.get_position(slot, ticker)
         raw_amount = int(pos_info.get('amount', 0))
         lot = sub_bot['lot']
         if raw_amount == 0:
@@ -253,8 +292,6 @@ class CSTrader:
                     return pos_units
         return action
 
-
-
     # ================= СБОР ДАННЫХ ДЛЯ СТРАТЕГИИ =================
 
     def _collect_tdata(
@@ -265,15 +302,15 @@ class CSTrader:
         orders_info: Dict[str, Any],
         bp: Dict[str, Any],
     ) -> Dict[str, Any]:
+        cli = self._get_client(slot)
         te: BaseTE = bot['te']
         tf = bot['tf']
         tdata: Dict[str, Any] = {}
         needs = te.needs_info
 
-
         if needs is not None:
             if 'chart' in needs:
-                tdata['chart'] = self.client.get_candles(slot, ticker, tf_minutes=tf, limit=self.candles_limit)
+                tdata['chart'] = cli.get_candles(slot, ticker, tf_minutes=tf, limit=self.candles_limit)
             if 'charts' in needs:
                 tdata['charts'] = {}
                 for item in needs['charts']:
@@ -283,12 +320,12 @@ class CSTrader:
                     else:
                         req_ticker = item
                         req_tf = tf
-                    df = self.client.get_candles(slot, req_ticker, tf_minutes=req_tf, limit=self.candles_limit)
+                    df = cli.get_candles(slot, req_ticker, tf_minutes=req_tf, limit=self.candles_limit)
                     tdata['charts'].setdefault(req_ticker, []).append(df)
 
             if 'tapes' in needs:
                 tdata['tapes'] = {
-                    s: self.client.get_ticks(slot, s, limit=500) for s in needs['tapes']
+                    s: cli.get_ticks(slot, s, limit=500) for s in needs['tapes']
                 }
 
             if 'spred' in needs:
@@ -296,16 +333,16 @@ class CSTrader:
                 tdata['spred'] = round((bp['bestAsk'] - bp['bestBid']) / step) if step else 0
 
             if 'full_glass' in needs or 'orderbook' in needs:
-                tdata['fg'] = self.client.get_glass_df(slot, ticker, depth=20, step=bot['step'], decimals=bot['decimals'])
+                tdata['fg'] = cli.get_glass_df(slot, ticker, depth=20, step=bot['step'], decimals=bot['decimals'])
 
             if 'poss' in needs:
                 tdata['poss'] = {
-                    s: self.client.get_position(slot, s) for s in needs['poss']
+                    s: cli.get_position(slot, s) for s in needs['poss']
                 }
 
             if 'orders' in needs:
                 tdata['orders'] = orders_info
-            
+
             if 'clusters' in needs:
                 cl_req = needs['clusters']
                 if isinstance(cl_req, tuple):
@@ -314,9 +351,7 @@ class CSTrader:
                 else:
                     cl_ticker = cl_req
                     cl_tf = bot['tf']
-                tdata['clusters'] = self.client.get_clusters(slot, cl_ticker, tf_minutes=cl_tf, limit=50)
-
-
+                tdata['clusters'] = cli.get_clusters(slot, cl_ticker, tf_minutes=cl_tf, limit=50)
 
         return tdata
 
@@ -390,20 +425,18 @@ class CSTrader:
 
         if type_action == 'spred':
             if dir_action == 'long':
-                # Набираем лонг до +lot (если еще не набрали) и закрываем в 0 то, что уже налито
                 if current_amount < lot:
                     orders.append({'side': 'BUY', 'amount': lot - current_amount, 'price': buy_price})
                 if current_amount > 0:
                     orders.append({'side': 'SELL', 'amount': current_amount, 'price': sell_price})
 
             elif dir_action == 'short':
-                # Набираем шорт до -lot (если еще не набрали) и закрываем в 0 то, что уже налито
                 if current_amount > -lot:
                     orders.append({'side': 'SELL', 'amount': lot + current_amount, 'price': sell_price})
                 if current_amount < 0:
                     orders.append({'side': 'BUY', 'amount': abs(current_amount), 'price': buy_price})
 
-            else:  # 'all' (качели от -lot до +lot)
+            else:  # 'all'
                 if current_amount < lot:
                     orders.append({'side': 'BUY', 'amount': lot - current_amount, 'price': buy_price})
                 if current_amount > -lot:
@@ -444,7 +477,6 @@ class CSTrader:
         if bbid <= 0 or bask <= 0 or bask < bbid:
             return []
 
-        # Поддержка лесенки ордеров ('ladder_level')
         if action == 'ladder_level' and isinstance(levels, dict) and 'ladder_orders' in levels:
             return [
                 {
@@ -475,7 +507,6 @@ class CSTrader:
                 if cand_s > bbid:
                     sell_price = cand_s
         else:
-            # Старый формат: список уровней [lvl1, lvl2, ...]
             clean_levels = [
                 round(round(float(lvl) / step) * step, decimals)
                 for lvl in levels
@@ -519,8 +550,6 @@ class CSTrader:
                 orders.append({'side': 'BUY', 'amount': abs(current_amount), 'price': buy_price})
 
         return orders
-
-
 
     def _work_action(
         self,
@@ -569,8 +598,8 @@ class CSTrader:
             elif action == 'open_short':
                 desired_orders = self._target_amount_to_orders(current_amount, -lot)
 
-        # Отправляем целевое состояние на C#-сервер (он сам оставит нужное, снимет лишнее и выставит новое)
-        self.client.sync_orders(slot, ticker, desired_orders)
+        cli = self._get_client(slot)
+        cli.sync_orders(slot, ticker, desired_orders)
 
     # ================= ОСНОВНОЙ ТОРГОВЫЙ ЦИКЛ =================
 
@@ -588,10 +617,11 @@ class CSTrader:
 
         for (slot, ticker), bot in self.active_bots.items():
             try:
-                pos_info = self.client.get_position(slot, ticker)
+                cli = self._get_client(slot)
+                pos_info = cli.get_position(slot, ticker)
 
-                orders_info = self.client.get_orders(slot, ticker)
-                bp = self.client.get_best_prices(slot, ticker)
+                orders_info = cli.get_orders(slot, ticker)
+                bp = cli.get_best_prices(slot, ticker)
 
                 current_amount, pos_units, delta = self._calc_pos_and_delta(bot, pos_info, bp)
 
@@ -600,12 +630,10 @@ class CSTrader:
                 pdata = te.preprocessing(tdata)
 
                 raw_action = te(pdata, pos_units, delta)
-                action = self._apply_close_on_time(raw_action, time_mode, pos_units,slot)
+                action = self._apply_close_on_time(raw_action, time_mode, pos_units, slot)
 
                 if self.debug_mode:
-                    # 1. Если позиция изменилась — сбрасываем на диск и текущий момент, и сигнал-причину из памяти
                     if current_amount != bot['last_pos']:
-                        # Сначала пишем сигнал, который привёл к этой сделке (если он был)
                         if bot['last_signal'] is not None:
                             sig = bot['last_signal']
                             self._debug_save(
@@ -614,7 +642,6 @@ class CSTrader:
                                 sig['raw_action'], sig['action'], sig['bp'], sig['orders'],
                                 tag='SIGNAL_CAUSE'
                             )
-                        # И пишем сам факт изменения позиции
                         self._debug_save(
                             slot, ticker, bot, pdata,
                             current_amount, pos_units, delta,
@@ -623,7 +650,6 @@ class CSTrader:
                         )
                         bot['last_pos'] = current_amount
 
-                    # 2. В оперативной памяти всегда держим последний активный сигнал (0 мс накладных расходов)
                     if action is not None:
                         bot['last_signal'] = {
                             'pdata': pdata,
@@ -645,12 +671,12 @@ class CSTrader:
                             sub_amount = current_amount
                             sub_bp = bp
                         else:
-                            sub_pos = self.client.get_position(slot, target_ticker)
+                            sub_pos = cli.get_position(slot, target_ticker)
                             sub_amount = int(sub_pos.get('amount', 0))
-                            sub_bp = self.client.get_best_prices(slot, target_ticker)
-                        self._work_action(slot, target_ticker, sub_bot, sub_action, sub_amount, sub_bp,levels)
+                            sub_bp = cli.get_best_prices(slot, target_ticker)
+                        self._work_action(slot, target_ticker, sub_bot, sub_action, sub_amount, sub_bp, levels)
                 else:
-                    self._work_action(slot, ticker, bot, action, current_amount, bp,levels)
+                    self._work_action(slot, ticker, bot, action, current_amount, bp, levels)
 
             except Exception as err:
                 self._log_error(slot, ticker, err)

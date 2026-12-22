@@ -1,7 +1,17 @@
 import os
 import sqlite3
 from datetime import datetime
-from typing import Optional, Dict, Any
+from typing import Dict, Any
+
+
+def normalize_market_prefix(slot: str) -> str:
+    """Нормализует имя слота (например, 'LiteInvest:stockLI') в короткий префикс: stock, fut или curr."""
+    low = (slot or '').lower()
+    if any(k in low for k in ('forts', 'fut')):
+        return 'fut'
+    if any(k in low for k in ('curr', 'fx')):
+        return 'curr'
+    return 'stock'
 
 
 class SimDBStorage:
@@ -24,6 +34,22 @@ class SimDBStorage:
     def close(self):
         if hasattr(self, 'conn') and self.conn:
             self.conn.close()
+
+    def _migrate_robot_prefixes(self, cur: sqlite3.Cursor) -> None:
+        """Одноразово переименовывает старые префиксы слотов в stock_ / fut_ / curr_ без потери robot_id."""
+        cur.execute("SELECT id, name FROM robots WHERE name LIKE '%:%' OR name LIKE 'LiteInvest_%' OR name LIKE 'TradeSystem_%' OR name LIKE 'Cassandra_%'")
+        rows = cur.fetchall()
+        for r_id, old_name in rows:
+            parts = old_name.split('_', 2)
+            if len(parts) < 3:
+                continue
+            prefix_candidate = f"{parts[0]}_{parts[1]}"
+            new_prefix = normalize_market_prefix(prefix_candidate)
+            new_name = f"{new_prefix}_{parts[2]}"
+            if new_name != old_name:
+                cur.execute("SELECT id FROM robots WHERE name = ?", (new_name,))
+                if cur.fetchone() is None:
+                    cur.execute("UPDATE robots SET name = ? WHERE id = ?", (new_name, r_id))
 
     def _init_db(self):
         cur = self.conn.cursor()
@@ -75,6 +101,7 @@ class SimDBStorage:
             ''')
             cur.execute('CREATE INDEX IF NOT EXISTS idx_positions_robot_ticker ON positions(robot_id, ticker_id)')
             cur.execute('CREATE INDEX IF NOT EXISTS idx_history_robot_ticker_time ON history_positions(robot_id, ticker_id, open_timestamp)')
+            self._migrate_robot_prefixes(cur)
             self.conn.commit()
         finally:
             cur.close()
@@ -92,7 +119,6 @@ class SimDBStorage:
             return int(cur.lastrowid)
         finally:
             cur.close()
-
 
     def get_or_create_ticker(self, ticker: str) -> int:
         cur = self.conn.cursor()

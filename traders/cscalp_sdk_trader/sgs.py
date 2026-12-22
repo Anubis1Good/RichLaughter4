@@ -72,10 +72,10 @@ pc_groups = {
             'VTBR': (8, base_tf),
         },
     },
-    'SECOND_PC': {
-        'LiteInvest:stockLI': {
-            'SBER': (1, base_tf),
-            'APTK': (1, base_tf),
+    'CASSANDRA_TEST': {
+        'Cassandra:stock': {
+            'AFLT': (1, base_tf),
         },
     },
+
 }

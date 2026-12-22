@@ -198,6 +198,11 @@ cs_profiles = {
             'VTBR': (PTE17_SELENDIS,(None,None,65,5,159,151,32,200,152,),None),
         },
     },
+    'CassTest': {
+        'Cassandra:stock': {
+            'AFLT': (TestTE, tuple(), None),
+        },
+    },
 }
 
 # Для обратной совместимости

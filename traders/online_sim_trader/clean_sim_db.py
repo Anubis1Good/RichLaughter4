@@ -3,6 +3,7 @@ import sys
 import sqlite3
 from typing import Set
 
+from traders.online_sim_trader.db_storage import normalize_market_prefix
 from traders.online_sim_trader.sim_sgs import sim_pc_groups
 from traders.online_sim_trader.sim_bot_on_ticker import sim_profiles
 
@@ -31,7 +32,7 @@ def get_expected_bot_names(pc_name: str, profile_name: str) -> Set[str]:
 
     # 1. Одиночные роботы
     for slot, tickers_map in single_cfg.items():
-        safe_slot = slot.replace(':', '_')
+        safe_slot = normalize_market_prefix(slot)
         for ticker, strategies_list in tickers_map.items():
             tf = ticker_tf.get((slot, ticker))
             if tf is None:
@@ -42,7 +43,7 @@ def get_expected_bot_names(pc_name: str, profile_name: str) -> Set[str]:
 
     # 2. Парные роботы
     for slot, pairs_list in pair_cfg.items():
-        safe_slot = slot.replace(':', '_')
+        safe_slot = normalize_market_prefix(slot)
         for pair_key, tickers_lots, tf, (te_cls, params, _) in pairs_list:
             if all((slot, t) in ticker_tf for t in tickers_lots):
                 bot_name = f"{safe_slot}_{_format_bot_name(int(tf), te_cls, params, suffix=pair_key)}"

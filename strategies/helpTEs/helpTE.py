@@ -24,7 +24,7 @@ class TestTE(BaseTE):
     
     # pdata - processed data
     def get_raw_action(self,pdata):
-        return 'spred_all_level'
+        # return 'spred_all_level'
         return 'test'
     
 

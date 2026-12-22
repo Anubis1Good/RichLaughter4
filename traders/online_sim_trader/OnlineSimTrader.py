@@ -6,14 +6,15 @@ from datetime import datetime
 from typing import Dict, List, Any, Optional, Tuple
 
 from strategies.BaseTE import BaseTE
+from traders.cassandra.CassandraClient import CassandraClient
 from traders.cscalp_sdk_trader.CscalpClient import CscalpClient
-from traders.online_sim_trader.db_storage import SimDBStorage
+from traders.online_sim_trader.db_storage import SimDBStorage, normalize_market_prefix
 from traders.online_sim_trader.order_queue_engine import VirtualOrderBookAccount
 
 
 class OnlineSimTrader:
     """
-    Онлайн-симулятор торговли в реальном времени поверх CScalp SDK Server.
+    Онлайн-симулятор торговли в реальном времени поверх CScalp SDK Server или Cassandra API.
     - Поддерживает множество независимых стратегий на один тикер.
     - Поддерживает парные стратегии как отдельные портфельные сущности.
     - Исполняет ТОЛЬКО лимитные заявки с честной очередью по ленте тиков.
@@ -31,9 +32,22 @@ class OnlineSimTrader:
         candles_limit: int = 201,
         close_on_time: bool = True,
         close_map: tuple = ((21, 30), (21, 30), (21, 30), (21, 30), (21, 30), (17, 30), (17, 30)),
-        verbose_orders: bool = False
+        verbose_orders: bool = False,
+        data_source: str = 'cscalp',
+        client: Any = None,
     ):
-        self.client = CscalpClient(base_url=base_url)
+        self.data_source = (data_source or 'cscalp').strip().lower()
+        if client is not None:
+            self.client = client
+        elif self.data_source == 'cassandra':
+            self.client = CassandraClient()
+        elif self.data_source == 'cscalp':
+            self.client = CscalpClient(base_url=base_url)
+        else:
+            raise ValueError(
+                f"Неизвестный data_source='{data_source}'. Допустимые значения: 'cscalp', 'cassandra'."
+            )
+
         self.db = SimDBStorage(db_path=db_path, fee_rate=fee_rate)
         self.candles_limit = candles_limit
         self.close_on_time = close_on_time
@@ -72,12 +86,13 @@ class OnlineSimTrader:
         if not slots_to_subscribe:
             return
         slots = list(slots_to_subscribe.keys())
-        print(f"[OnlineSimTrader] Ожидание слотов: {slots}...")
+        cli_name = type(self.client).__name__
+        print(f"[OnlineSimTrader] Ожидание слотов ({cli_name}): {slots}...")
         self.client.wait_until_ready(slots, timeout_sec=30.0)
 
         for slot, tickers in slots_to_subscribe.items():
             self.client.subscribe(slot, tickers)
-            print(f"[OnlineSimTrader] Подписка оформлена: {slot} -> {tickers}")
+            print(f"[OnlineSimTrader] Подписка оформлена ({cli_name}): {slot} -> {tickers}")
 
         for (slot, ticker), inst in self.instruments.items():
             deadline = time.time() + 15.0
@@ -109,7 +124,7 @@ class OnlineSimTrader:
                     print(f"[WARN] Тикер {slot}:{ticker} отсутствует в group_cfg, пропускаем.")
                     continue
 
-                safe_slot = slot.replace(':', '_')
+                safe_slot = normalize_market_prefix(slot)
                 for te_cls, params, mode in strategies_list:
                     if te_cls is BaseTE:
                         continue
@@ -137,7 +152,6 @@ class OnlineSimTrader:
                     })
         print(f"[OnlineSimTrader] Инициализировано одиночных ботов: {sum(1 for b in self.sim_bots if not b['is_pair'])}")
 
-
     def _build_pair_bots(self, pair_cfg: Dict[str, List[Tuple[str, Dict[str, int], int, Tuple[Any, tuple, Any]]]]):
         for slot, pair_list in pair_cfg.items():
             for pair_key, qty_map, tf, (te_cls, params, mode) in pair_list:
@@ -148,7 +162,7 @@ class OnlineSimTrader:
                     print(f"[WARN] Основной тикер пары {slot}:{main_ticker} не найден в group_cfg.")
                     continue
 
-                safe_slot = slot.replace(':', '_')
+                safe_slot = normalize_market_prefix(slot)
                 bot_name = f"{safe_slot}_{self._format_bot_name(tf, te_cls, params, suffix=pair_key)}"
                 books = {}
                 for t in tickers:
@@ -196,7 +210,6 @@ class OnlineSimTrader:
                     return -1
             return 1
         return 0
-
 
     def _extract_new_ticks(self, slot: str, ticker: str, full_ticks_df: pd.DataFrame) -> pd.DataFrame:
         """Отфильтровывает только новые сделки с прошлого опроса (чтобы не исполнять очередь дважды)."""
@@ -349,8 +362,6 @@ class OnlineSimTrader:
                         orders.append({'side': 'BUY', 'amount': abs(cur_amt), 'price': buy_p})
                 return orders
 
-
-
             if action in ('close_long', 'stop_close_long') and current_amount > 0:
                 return [{'side': 'SELL', 'amount': abs(current_amount), 'price': None}]
             if action in ('close_short', 'stop_close_short') and current_amount < 0:
@@ -364,7 +375,6 @@ class OnlineSimTrader:
             if action == 'open_short' and current_amount != -lot:
                 diff = -lot - current_amount
                 return [{'side': 'BUY' if diff > 0 else 'SELL', 'amount': abs(diff), 'price': None}]
-
 
         return []
 
@@ -386,8 +396,6 @@ class OnlineSimTrader:
                 if pos_units == 0 or (pos_units > 0 and action < 0) or (pos_units < 0 and action > 0):
                     return 0
         return action
-
-    # ================= ОСНОВНОЙ ЦИКЛ ОПРОСА =================
 
     # ================= КЭШИРУЮЩИЕ ХЕЛПЕРЫ НА ОДИН ЦИКЛ ОПРОСА =================
 
@@ -470,7 +478,6 @@ class OnlineSimTrader:
                             with open('_logs/sim_trades.log', 'a', encoding='utf-8') as lf:
                                 lf.write(msg + '\n')
 
-
                 # 2. Собираем tdata для стратегии
                 bp = self._get_cached_bp(slot, main_ticker)
                 main_t_id = self.instruments[(slot, main_ticker)]['ticker_id']
@@ -523,8 +530,7 @@ class OnlineSimTrader:
                     else:
                         cl_ticker = cl_req
                         cl_tf = bot['tf']
-                    tdata['clusters'] = self.client.get_clusters(slot, cl_ticker, tf_minutes=cl_tf, limit=50)
-
+                    tdata['clusters'] = self._get_cached_clusters(slot, cl_ticker, cl_tf)
 
                 # 3. Получаем решение стратегии и синхронизируем виртуальные лимитки
                 pdata = te.preprocessing(tdata)
@@ -568,4 +574,6 @@ class OnlineSimTrader:
         except KeyboardInterrupt:
             print("[OnlineSimTrader] Остановка по команде пользователя.")
         finally:
+            if hasattr(self.client, 'close'):
+                self.client.close()
             self.db.close()
