@@ -61,6 +61,9 @@ class CassandraClient:
         self._ws_inv_id = 0
         self._ws_subscribed: set[str] = set()
 
+        self._candles_last_fetch: Dict[Tuple[str, int], float] = {}
+        self.candles_ttl_sec: float = 5.0
+
         if self.email and self.password:
             self.login(self.email, self.password)
 
@@ -134,15 +137,24 @@ class CassandraClient:
         refreshed = False
 
         for attempt in range(self.max_retries + 1):
-            resp = self.session.request(method, url, timeout=self.timeout, **kwargs)
+            try:
+                resp = self.session.request(method, url, timeout=self.timeout, **kwargs)
+            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as err:
+                if attempt < self.max_retries:
+                    time.sleep(1.0 * (attempt + 1))
+                    continue
+                raise CassandraServerError(f"Сетевая ошибка/таймаут {endpoint}: {err}") from err
 
             if resp.status_code == 401 and not refreshed:
                 refreshed = True
                 self.refresh()
                 continue
 
-            if resp.status_code == 429 and attempt < self.max_retries:
-                time.sleep(1.0 * (attempt + 1))
+            is_rate_limited = resp.status_code == 429 or (
+                resp.status_code == 400 and "toomanyrequests" in resp.text.lower()
+            )
+            if is_rate_limited and attempt < self.max_retries:
+                time.sleep(1.5 * (attempt + 1))
                 continue
 
             if resp.status_code >= 400:
@@ -156,6 +168,7 @@ class CassandraClient:
                 return resp.text
 
         raise CassandraServerError(f"Превышено число повторов: {method} {endpoint}")
+
 
     # --- Масштабирование цен (10 ** (-decimals)) и справочник ---
 
@@ -571,9 +584,18 @@ class CassandraClient:
         tf_seconds = max(60, int(tf_minutes * 60))
         cache_key = (sec_id, tf_seconds)
         end_ts = int(datetime.now().timestamp())
+        now_mono = time.monotonic()
+
+        if not hasattr(self, "_candles_last_fetch"):
+            self._candles_last_fetch: Dict[Tuple[str, int], float] = {}
+        ttl_sec = getattr(self, "candles_ttl_sec", 5.0)
 
         cached = self._candles_cache.get(cache_key)
-        if cached and len(cached) >= limit:
+        last_ts = self._candles_last_fetch.get(cache_key, 0.0)
+
+        if cached and len(cached) >= limit and (now_mono - last_ts) < ttl_sec:
+            collected = list(cached)
+        elif cached and len(cached) >= limit:
             tail_start = end_ts - tf_seconds * 3
             tail = self._fetch_candles_range(sec_id, tf_seconds, tail_start, end_ts)
             merged: Dict[Any, Dict[str, Any]] = {}
@@ -581,6 +603,7 @@ class CassandraClient:
                 if "time" in row:
                     merged[row["time"]] = row
             collected = [merged[k] for k in sorted(merged.keys())]
+            self._candles_last_fetch[cache_key] = now_mono
         else:
             chunk_sec = max(tf_seconds * 60, tf_seconds * 240)
             max_lookback_sec = max(chunk_sec * 6, tf_seconds * limit * 4 + 4 * 86400)
@@ -591,9 +614,7 @@ class CassandraClient:
             while cursor_end > min_ts and len(collected) < limit:
                 cursor_start = max(min_ts, cursor_end - chunk_sec)
                 try:
-                    batch = self._fetch_candles_range(
-                        sec_id, tf_seconds, cursor_start, cursor_end
-                    )
+                    batch = self._fetch_candles_range(sec_id, tf_seconds, cursor_start, cursor_end)
                 except CassandraServerError as err:
                     if "Слишком длинная история" in str(err) and chunk_sec > tf_seconds * 10:
                         chunk_sec = max(tf_seconds * 10, chunk_sec // 2)
@@ -608,6 +629,7 @@ class CassandraClient:
                 if "time" in row:
                     dedup[row["time"]] = row
             collected = [dedup[k] for k in sorted(dedup.keys())]
+            self._candles_last_fetch[cache_key] = now_mono
 
         if len(collected) > limit:
             collected = collected[-limit:]
@@ -632,6 +654,7 @@ class CassandraClient:
                     df["middle"] = (df["high"] + df["low"]) / 2.0
                 df["x"] = df.index
         return df
+
 
     def get_ticks(self, slot: str, ticker: str, limit: int = 500) -> pd.DataFrame:
         sec_id = self.resolve_security_id(ticker, slot=slot)

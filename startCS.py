@@ -15,7 +15,7 @@ ERROR_FOLDER = '_logs/error_logs_CSTrader'
 class CSTradeWorker(QThread):
     status_signal = pyqtSignal(str)
 
-    def __init__(self, group_key: str, profile_key: str = 'WEEKDAYS', debug_mode: bool = True, poll_ms: int = 500):
+    def __init__(self, group_key: str, profile_key: str = 'WEEKDAYS', debug_mode: bool = True, poll_ms: int = 5000):
         super().__init__()
         self.group_key = group_key
         self.profile_key = profile_key

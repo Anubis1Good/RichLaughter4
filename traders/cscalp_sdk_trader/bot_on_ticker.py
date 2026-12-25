@@ -200,7 +200,13 @@ cs_profiles = {
     },
     'CassTest': {
         'Cassandra:stock': {
-            'AFLT': (TestTE, tuple(), None),
+            # 25.12.2026 +0.2
+            'FIXR': (PTE26_JUNKRAT,(None,None,189,31,34,8,25,0.45,),None),
+            # 25.12.2026 +4.7
+            'RTKM': (PTE11_ALICEMARASATO,(None,30,20,191,1.3,4.0,35,129,
+            'velcro','real_pedal',16,200,179,17,7,11,20,0,10,0,),None),
+            # 25.12.2026 -1
+            'SFIN': (UTE6_SURVIVALIST,(None,None,114,21,1.7,0,7.7,14,43,0,),None),
         },
     },
 }

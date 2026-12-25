@@ -74,7 +74,9 @@ pc_groups = {
     },
     'CASSANDRA_TEST': {
         'Cassandra:stock': {
-            'AFLT': (1, base_tf),
+            'FIXR': (1, base_tf),
+            'RTKM': (1, base_tf),
+            'SFIN': (1, base_tf),
         },
     },
 
