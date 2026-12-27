@@ -74,7 +74,14 @@ pc_groups = {
     },
     'CASSANDRA_TEST': {
         'Cassandra:stock': {
+            'APTK': (8, base_tf),
+            'ELFV': (1, base_tf),
+            'ENPG': (1, base_tf),
             'FIXR': (1, base_tf),
+            'LSNGP': (1, base_tf),
+            'MSRS': (1, base_tf),
+            'RAGR': (7, base_tf),
+            'RENI': (1, base_tf),            
             'RTKM': (1, base_tf),
             'SFIN': (1, base_tf),
         },
