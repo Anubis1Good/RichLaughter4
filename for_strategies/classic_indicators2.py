@@ -397,3 +397,41 @@ def add_composite_blender_score(df: pd.DataFrame):
         0.2 * rc_norm.fillna(0)
     )
     return df
+
+# функция «коэффициента пилы»
+def add_saw_ratio(
+    df: pd.DataFrame,
+    window: int = 12,
+    price_step: float = 0.01,
+    price_col: str = 'close',
+    use_hl: bool = True,
+) -> pd.DataFrame:
+    """
+    Добавляет в DataFrame метрики пилы (возвратной волатильности) за скользящее окно:
+      - saw_path_steps: суммарный пройденный путь туда-сюда в шагах цены;
+      - saw_net_steps: модуль чистого сдвига между началом и концом окна в шагах цены;
+      - saw_ratio: отношение суммарного пути к чистому сдвигу (чем выше, тем чище пила).
+    Для ленты сделок передавай price_col='price' и use_hl=False.
+    """
+    out = df.copy()
+    step = float(price_step) if price_step and price_step > 0 else 1.0
+    prices = pd.to_numeric(out[price_col], errors='coerce')
+
+    if use_hl and {'high', 'low'}.issubset(out.columns):
+        highs = pd.to_numeric(out['high'], errors='coerce')
+        lows = pd.to_numeric(out['low'], errors='coerce')
+        bar_move = np.maximum(
+            (highs - lows).abs(),
+            prices.diff().abs().fillna(0.0),
+        )
+    else:
+        bar_move = prices.diff().abs().fillna(0.0)
+
+    path_steps = bar_move.rolling(window, min_periods=2).sum() / step
+    net_steps = (prices - prices.shift(window - 1)).abs() / step
+    denom = np.maximum(net_steps, 1.0)
+
+    out['saw_path_steps'] = path_steps.round(2)
+    out['saw_net_steps'] = net_steps.round(2)
+    out['saw_ratio'] = (path_steps / denom).round(2)
+    return out

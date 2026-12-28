@@ -201,26 +201,26 @@ cs_profiles = {
     'CassTest': {
         'Cassandra:stock': {
             # 27.12.2026 
-            'APTK': (LTE5a_MORIA, (None, None, 1, 4, 0.13, 0.80, 12, 40, 0.25, 3.5, 80, 12, 2, 0), None),
-            # 27.12.2026 
+            # 'APTK': (LTE5a_MORIA, (None, None, 1, 4, 0.13, 0.80, 12, 40, 0.25, 3.5, 80, 12, 2, 0), None),
+            # 27.12.2026 -6.2
             'ELFV': (STEML2_TUNNELER,(None,None,78,'std',0.2,0.319,),None),
-            # 27.12.2026 
+            # 27.12.2026 +0
             'ENPG': (PTE17_SELENDIS,(None,None,10,9,129,142,21,200,21,),None),
             # 25.12.2026 +0.2
-            'FIXR': (PTE26_JUNKRAT,(None,None,189,31,34,8,25,0.45,),None),
+            # 'FIXR': (PTE26_JUNKRAT,(None,None,189,31,34,8,25,0.45,),None),
             # 27.12.2026 
             # 'LSNGP': (LTE6a_KHAZADDUM, (None, None, 1, 6, 0.10, 0.65, 12, 40, 0.25, 3.0, 20, 14, 3, 1, 10.0, 1), None),
             # 27.12.2026 
             # 'MSRS': (LTE5d_GANDALF, (None, 12, 1, 0.88, 1.5, 0.30, 20, 1.8, 0.40, 0), None),
-            # 27.12.2026 
+            # 27.12.2026 -6.5
             'RAGR': (UTE9_POLITICIAN,(None,24,118,0.5,10,0.1,0,123,19,),None),
             # 27.12.2026 
-            'RENI': (PTE17_PHOENIX,(None,None,12,10,176,74,12,1,200,),None),
-            # 25.12.2026 +4.7
+            # 'RENI': (PTE17_PHOENIX,(None,None,12,10,176,74,12,1,200,),None),
+            # 25.12.2026 +4.7 -4.2
             'RTKM': (PTE11_ALICEMARASATO,(None,30,20,191,1.3,4.0,35,129,
             'velcro','real_pedal',16,200,179,17,7,11,20,0,10,0,),None),
             # 25.12.2026 -1
-            'SFIN': (UTE6_SURVIVALIST,(None,None,114,21,1.7,0,7.7,14,43,0,),None),
+            # 'SFIN': (UTE6_SURVIVALIST,(None,None,114,21,1.7,0,7.7,14,43,0,),None),
         },
     },
 }

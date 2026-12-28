@@ -63,3 +63,4 @@ def add_zigzag_stair(df, period=20, deviation=0.05):
     
     df['stair'] = df['stair'].ffill()
     return df
+
