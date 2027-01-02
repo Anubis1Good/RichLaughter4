@@ -201,9 +201,9 @@ cs_profiles = {
     'CassTest': {
         'Cassandra:stock': {
             # 27.12.2026 
-            # 'APTK': (LTE5a_MORIA, (None, None, 1, 4, 0.13, 0.80, 12, 40, 0.25, 3.5, 80, 12, 2, 0), None),
+            'APTK': (LTE5a_MORIA, (None, None, 1, 4, 0.13, 0.80, 12, 40, 0.25, 3.5, 80, 12, 2, 0), None),
             # 27.12.2026 -6.2
-            'ELFV': (STEML2_TUNNELER,(None,None,78,'std',0.2,0.319,),None),
+            # 'ELFV': (STEML2_TUNNELER,(None,None,78,'std',0.2,0.319,),None),
             # 27.12.2026 +0
             'ENPG': (PTE17_SELENDIS,(None,None,10,9,129,142,21,200,21,),None),
             # 25.12.2026 +0.2
@@ -220,9 +220,16 @@ cs_profiles = {
             'RTKM': (PTE11_ALICEMARASATO,(None,30,20,191,1.3,4.0,35,129,
             'velcro','real_pedal',16,200,179,17,7,11,20,0,10,0,),None),
             # 25.12.2026 -1
-            # 'SFIN': (UTE6_SURVIVALIST,(None,None,114,21,1.7,0,7.7,14,43,0,),None),
+            'SFIN': (UTE6_SURVIVALIST,(None,None,114,21,1.7,0,7.7,14,43,0,),None),
         },
     },
+    'FUTURES': {
+        'LiteInvest:fortsLI': {
+            # 'CNYRUBF': (StrategyClass, params_tuple, mode),
+        },
+        'TradeSystem:fortsTS': {},
+    },
+
 }
 
 # Для обратной совместимости

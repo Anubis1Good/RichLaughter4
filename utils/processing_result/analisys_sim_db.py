@@ -6,6 +6,7 @@ import shutil
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+from utils.metrics.add_fee_fut import get_fut_fee
 
 
 def _extract_ws_name(bot_series: pd.Series) -> pd.Series:
@@ -199,20 +200,31 @@ def analyze_sim_db(
     df_total['days'] = (raw_days - ((raw_days // 7) * 2)).clip(lower=1)
     df_total['cd'] = (df_total['total_trades'] / df_total['days']).round(2)
     df_total['trd_per'] = (df_total['total_fee_per'] / df_total['days']).round(2)
-    df_total['rank'] = df_total.groupby('ticker')['total_fee_per'].rank(method='min', ascending=False)
+    is_fut_db = 'FUT' in db_name.upper()
+    # В history_positions записан закрытый объём позиции, поэтому на круг (вход + выход) умножаем лоты на 2
+    df_total['total_fut_rub'] = [
+        round(float(get_fut_fee(str(tkr))(float(res or 0.0), float(lots or 0.0) * 2.0)), 2)
+        for tkr, res, lots in zip(df_total['ticker'], df_total['total_result'], df_total['total_lots'])
+    ]
+
+    rank_col = 'total_fut_rub' if is_fut_db else 'total_fee_per'
+    agg_sort_col = 'avg_total_fut_rub' if is_fut_db else 'avg_total_fee_per'
+    bot_sort_col = 'sum_fut_rub' if is_fut_db else 'sum_net_rub'
+
+    df_total['rank'] = df_total.groupby('ticker')[rank_col].rank(method='min', ascending=False)
 
     # Удобный порядок колонок (тикер, тф, ранг, стратегия, метрики доходности, просадки, время, полное имя)
     ordered_cols = [
         'ticker', 'tf', 'rank', 'ws_name', 'ws_type',
         'total_trades', 'total_lots', 'cd',
-        'total_per', 'total_fee_per', 'trd_per',
+        'total_per', 'total_fee_per', 'total_fut_rub', 'trd_per',
         'avgdd', 'maxdd', 'avgt', 'maxp',
         'win_rate', 'profit_factor',
         'total_result', 'total_fee', 'total_result_fee',
         'days', 'start_trade_date', 'last_trade_date', 'bot'
     ]
     df_total = df_total[[c for c in ordered_cols if c in df_total.columns]]
-    df_total = df_total.sort_values(['ticker', 'total_fee_per'], ascending=[True, False]).reset_index(drop=True)
+    df_total = df_total.sort_values(['ticker', rank_col], ascending=[True, False]).reset_index(drop=True)
 
     # 3. Агрегация по чистым именам стратегий (ws_name_agg — как в Optuna!)
     df_ws_name_agg = df_total.groupby('ws_name').agg(
@@ -223,13 +235,18 @@ def analyze_sim_db(
         avg_trades=('total_trades', 'mean'),
         avg_total_per=('total_per', 'mean'),
         avg_total_fee_per=('total_fee_per', 'mean'),
+        avg_total_fut_rub=('total_fut_rub', 'mean'),
         avg_win_rate=('win_rate', 'mean'),
         avg_maxdd=('maxdd', 'mean'),
         sum_net_rub=('total_result_fee', 'sum'),
+        sum_fut_rub=('total_fut_rub', 'sum'),
     ).reset_index()
-    for col in ('avg_rank', 'avg_trades', 'avg_total_per', 'avg_total_fee_per', 'avg_win_rate', 'avg_maxdd', 'sum_net_rub'):
+    for col in (
+        'avg_rank', 'avg_trades', 'avg_total_per', 'avg_total_fee_per',
+        'avg_total_fut_rub', 'avg_win_rate', 'avg_maxdd', 'sum_net_rub', 'sum_fut_rub'
+    ):
         df_ws_name_agg[col] = df_ws_name_agg[col].round(2)
-    df_ws_name_agg = df_ws_name_agg.sort_values('avg_total_fee_per', ascending=False).reset_index(drop=True)
+    df_ws_name_agg = df_ws_name_agg.sort_values(agg_sort_col, ascending=False).reset_index(drop=True)
 
     # 4. Агрегация по типам стратегий (ws_type_agg: STE, PTE, WTE, UTE, LTE)
     df_ws_type_agg = df_total.groupby('ws_type').agg(
@@ -237,27 +254,37 @@ def analyze_sim_db(
         avg_rank=('rank', 'mean'),
         total_trades=('total_trades', 'sum'),
         avg_total_fee_per=('total_fee_per', 'mean'),
+        avg_total_fut_rub=('total_fut_rub', 'mean'),
         avg_win_rate=('win_rate', 'mean'),
         avg_maxdd=('maxdd', 'mean'),
         sum_net_rub=('total_result_fee', 'sum'),
+        sum_fut_rub=('total_fut_rub', 'sum'),
     ).reset_index()
-    for col in ('avg_rank', 'avg_total_fee_per', 'avg_win_rate', 'avg_maxdd', 'sum_net_rub'):
+    for col in (
+        'avg_rank', 'avg_total_fee_per', 'avg_total_fut_rub',
+        'avg_win_rate', 'avg_maxdd', 'sum_net_rub', 'sum_fut_rub'
+    ):
         df_ws_type_agg[col] = df_ws_type_agg[col].round(2)
-    df_ws_type_agg = df_ws_type_agg.sort_values('avg_total_fee_per', ascending=False).reset_index(drop=True)
+    df_ws_type_agg = df_ws_type_agg.sort_values(agg_sort_col, ascending=False).reset_index(drop=True)
 
     # 5. Сводка по каждому экземпляру бота целиком (важно для парных роботов с 2 ногами)
     df_by_bot = df_total.groupby(['ws_name', 'bot', 'tf']).agg(
         tickers=('ticker', lambda x: ', '.join(sorted(set(x)))),
         total_trades=('total_trades', 'sum'),
         avg_total_fee_per=('total_fee_per', 'mean'),
+        avg_total_fut_rub=('total_fut_rub', 'mean'),
         avg_win_rate=('win_rate', 'mean'),
         sum_result=('total_result', 'sum'),
         sum_fee=('total_fee', 'sum'),
         sum_net_rub=('total_result_fee', 'sum'),
+        sum_fut_rub=('total_fut_rub', 'sum'),
     ).reset_index()
-    for col in ('avg_total_fee_per', 'avg_win_rate', 'sum_result', 'sum_fee', 'sum_net_rub'):
+    for col in (
+        'avg_total_fee_per', 'avg_total_fut_rub', 'avg_win_rate',
+        'sum_result', 'sum_fee', 'sum_net_rub', 'sum_fut_rub'
+    ):
         df_by_bot[col] = df_by_bot[col].round(2)
-    df_by_bot = df_by_bot.sort_values('sum_net_rub', ascending=False).reset_index(drop=True)
+    df_by_bot = df_by_bot.sort_values(bot_sort_col, ascending=False).reset_index(drop=True)
 
 
     # === Сохранение в Excel с форматированием ===

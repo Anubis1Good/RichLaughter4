@@ -35,6 +35,7 @@ class OnlineSimTrader:
         verbose_orders: bool = False,
         data_source: str = 'cscalp',
         client: Any = None,
+        is_futures: bool | None = None
     ):
         self.data_source = (data_source or 'cscalp').strip().lower()
         if client is not None:
@@ -53,6 +54,8 @@ class OnlineSimTrader:
         self.close_on_time = close_on_time
         self.close_time = close_map[datetime.now().weekday()]
         self.force_mode: Optional[int] = None
+        self.is_futures = ('FUT' in str(db_path).upper()) if is_futures is None else bool(is_futures)
+
 
         self.verbose_orders = verbose_orders
 
@@ -81,6 +84,7 @@ class OnlineSimTrader:
         self.sim_bots: List[Dict[str, Any]] = []
         self._build_single_bots(single_bots_cfg)
         self._build_pair_bots(pair_bots_cfg or {})
+        
 
     def _init_connections(self, slots_to_subscribe: Dict[str, List[str]]):
         if not slots_to_subscribe:
@@ -196,6 +200,10 @@ class OnlineSimTrader:
         now = datetime.now()
         chour, cminute = now.hour, now.minute
 
+        # Дневной клиринг срочного рынка MOEX (14:00 - 14:05): снимаем заявки и ставим на паузу
+        if self.is_futures and chour == 14 and 0 <= cminute < 5:
+            return 0
+
         # Вечерний клиринг / аукцион MOEX (18:55 - 19:00): полностью ставим симуляцию на паузу
         if chour == 18 and cminute >= 55:
             return 0
@@ -210,6 +218,7 @@ class OnlineSimTrader:
                     return -1
             return 1
         return 0
+
 
     def _extract_new_ticks(self, slot: str, ticker: str, full_ticks_df: pd.DataFrame) -> pd.DataFrame:
         """Отфильтровывает только новые сделки с прошлого опроса (чтобы не исполнять очередь дважды)."""
@@ -443,7 +452,12 @@ class OnlineSimTrader:
     def run_once(self):
         time_mode = self._check_time()
         if time_mode == 0:
+            for bot in self.sim_bots:
+                for book in bot['books'].values():
+                    if book.active_orders:
+                        book.active_orders.clear()
             return
+
 
         # Сбрасываем кэш рыночных данных на текущий цикл опроса
         self._cache_bp: Dict[Tuple[str, str], Dict[str, Any]] = {}

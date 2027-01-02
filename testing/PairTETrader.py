@@ -11,6 +11,7 @@ from utils.work_dfs.convert_tf import convert_timeframe
 from utils.work_dfs.other import get_price_step
 from utils.drawing.chart import draw_hb_chart_fast
 from utils.metrics.equity_metrics import equity_curve_metrics, composite_score, lex_score
+from utils.metrics.add_fee_fut import get_fut_fee
 
 
 def duration_time(func):
@@ -127,6 +128,8 @@ class PairTETrader:
             s: {
                 'total': 0.0,
                 'count': 0,
+                'traded_lots': 0.0,
+                'total_fut_rub': 0.0,
                 'fees': 0.0,
                 'total_wfees_per': 0.0,
                 'equity': [0.0],
@@ -181,6 +184,7 @@ class PairTETrader:
         self.open_fee[symbol] += fee_part
         td['total_wfees_per'] -= self.fee_one_p * abs_add
         td['count'] += 1
+        td['traded_lots'] += abs_add
 
         if delta_qty > 0:
             td['o_longs'].append((row_name, price))
@@ -206,6 +210,7 @@ class PairTETrader:
 
         self.open_fee[symbol] = max(0.0, self.open_fee[symbol] - entry_fee_part)
         td['fees'] += exit_fee_part
+        td['traded_lots'] += abs_close
         td['total'] += realized_delta
         td['total_wfees_per'] += ((unit_delta / price) * 100 - self.fee_one_p) * abs_close
         td['equity'].append(td['equity'][-1] + realized_delta)
@@ -413,7 +418,19 @@ class PairTETrader:
             total_eq += np.array(self.trade_data[s][col], dtype=float)
         return total_eq
 
+    def _update_futures_result(self) -> float:
+        total_fut_rub = 0.0
+        for s in self.symbols:
+            td = self.trade_data[s]
+            traded_lots = round(float(td['traded_lots']), 4)
+            fut_rub = round(float(get_fut_fee(s)(td['total'], traded_lots)), 4)
+            td['traded_lots'] = traded_lots
+            td['total_fut_rub'] = fut_rub
+            total_fut_rub += fut_rub
+        return round(total_fut_rub, 4)
+
     def get_statistics(self) -> Dict[str, Any]:
+        total_fut_rub = self._update_futures_result()
         port_unclosed = self.get_portfolio_equity(unclosed=True)
         port_closed = self.get_portfolio_equity(unclosed=False)
 
@@ -431,6 +448,7 @@ class PairTETrader:
         total_no_fee = sum(self.trade_data[s]['total'] for s in self.symbols)
         total_fees = sum(self.trade_data[s]['fees'] for s in self.symbols)
         total_trades = sum(self.trade_data[s]['count'] for s in self.symbols)
+        total_traded_lots = round(sum(self.trade_data[s]['traded_lots'] for s in self.symbols), 4)
         total_max_pos = sum(self.max_poss.values())
         eq_day = total_wfee / self.days if self.days > 0 else 0.0
 
@@ -438,6 +456,8 @@ class PairTETrader:
         stats = {
             'total_no_fee': round(total_no_fee, 4),
             'total_wfee': round(total_wfee, 4),
+            'total_fut_rub': total_fut_rub,
+            'traded_lots': total_traded_lots,
             'fees': round(total_fees, 4),
             'count': total_trades,
             'max_profit': round(float(np.max(port_unclosed)), 4) if len(port_unclosed) else 0.0,
@@ -457,14 +477,20 @@ class PairTETrader:
         print(f"\n=== ПОРТФЕЛЬНАЯ СТАТИСТИКА ({' + '.join(self.symbols)}) ===")
         print(f"Прибыль ABC без комиссии: {stats['total_no_fee']:.2f}")
         print(f"Прибыль ABC с комиссией: {stats['total_wfee']:.2f}")
+        print(f"Прибыль FUT (руб) с фикс. комиссией: {stats['total_fut_rub']:.2f}")
         print(f"Комиссии всего:          {stats['fees']:.2f}")
-        print(f"Всего сделок (входов):   {stats['count']}")
+        print(f"Всего сделок (входов):   {stats['count']} | Проторговано лотов: {stats['traded_lots']:.2f}")
         print(f"Прибыль в день:          {stats['eq_day']:.2f} (на лот: {stats['eq_day_per_pos']:.4f})")
         print(f"Максимальная просадка:   {stats['max_dropdown']:.2f}")
         print(f"Макс. экспозиция (лоты): {self.max_poss}")
         for s in self.symbols:
             td = self.trade_data[s]
-            print(f"  -> {s}: PnL с ком.={td['equity_fee'][-1]:.2f} | сделок={td['count']} | ком.={td['fees']:.2f}")
+            print(
+                f"  -> {s}: PnL с ком.={td['equity_fee'][-1]:.2f} | "
+                f"FUT (руб)={td['total_fut_rub']:.2f} | "
+                f"сделок={td['count']} | лотов={td['traded_lots']:.2f} | ком.={td['fees']:.2f}"
+            )
+
 
     def _plot_symbol_transactions(self, symbol: str):
         td = self.trade_data[symbol]

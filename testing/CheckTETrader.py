@@ -11,6 +11,7 @@ from utils.work_dfs.convert_tf import convert_timeframe
 from utils.work_dfs.other import get_price_step
 from utils.drawing.chart import draw_hb_chart_fast
 from utils.metrics.equity_metrics import equity_curve_metrics, composite_score, lex_score
+from utils.metrics.add_fee_fut import get_fut_fee
 
 
 def duration_time(func):
@@ -110,6 +111,9 @@ class CheckTETrader:
             'c_shorts': [],  # закрытия шортов
             'takes':[0],  # тейков
             'stops':[0],  # стопов
+            'traded_lots': 0,
+            'total_fut_rub': 0.0,
+
         }
         self.open_fee = 0.0
         self.cur_eq = None
@@ -150,6 +154,7 @@ class CheckTETrader:
         self.open_fee += fee_part
         self.trade_data['total_wfees_per'] -= self.fee_one_p * abs_add
         self.trade_data['count'] += 1
+        self.trade_data['traded_lots'] += abs_add
 
         if delta_qty > 0:
             self.trade_data['o_longs'].append((row_name, price))
@@ -180,6 +185,7 @@ class CheckTETrader:
 
         self.open_fee = max(0.0, self.open_fee - entry_fee_part)
         self.trade_data['fees'] += exit_fee_part
+        self.trade_data['traded_lots'] += abs_close
         self.trade_data['total'] += realized_delta
         self.trade_data['total_wfees_per'] += ((unit_delta / price) * 100 - self.fee_one_p) * abs_close
         self.trade_data['equity'].append(self.trade_data['equity'][-1] + realized_delta)
@@ -476,6 +482,8 @@ class CheckTETrader:
 
             self.work_action(action, price, row_name, high, low, top_level, bottom_level)
             self.update_step_data(price)
+        self._update_futures_result()
+
 
     @duration_time
     def check_strategy_window_old(self, normalization=False):
@@ -575,6 +583,7 @@ class CheckTETrader:
             action = self.ws(pdata, pos, delta)
             self.work_action(action, price, row_name, high, low, top_level, bottom_level)
             self.update_step_data(price)
+        self._update_futures_result()
 
     @duration_time
     def check_strategy_window(self, normalization=False):
@@ -679,6 +688,17 @@ class CheckTETrader:
             action = self.ws(pdata, pos, delta)
             self.work_action(action, price, row_name, high, low, top_level, bottom_level)
             self.update_step_data(price)
+        self._update_futures_result()
+
+    def _update_futures_result(self) -> float:
+        traded_lots = round(float(self.trade_data['traded_lots']), 4)
+        fut_rub = round(
+            float(get_fut_fee(self.symbol)(self.trade_data['total'], traded_lots)),
+            4,
+        )
+        self.trade_data['traded_lots'] = traded_lots
+        self.trade_data['total_fut_rub'] = fut_rub
+        return fut_rub
 
     # POST_PROCESS_RESULT_FUNCS
     def process_old_type_result_old(self):
@@ -772,7 +792,6 @@ class CheckTETrader:
                 loss = len(diff_eq[diff_eq < 0])
                 win_rate = round((wins / (wins + loss)) * 100, 2) if (wins + loss) > 0 else 0.0
 
-        # Максимальная просадка по незакрытой эквити с комиссией
         pick_profit = 0.0
         max_dropdown = 0.0
         for p in self.trade_data['unclosed_fee']:
@@ -783,10 +802,15 @@ class CheckTETrader:
                 if dd > max_dropdown:
                     max_dropdown = dd
 
+        fut_rub = self._update_futures_result()
+        traded_lots = self.trade_data['traded_lots']
+
         trades = {
             'total': round(self.trade_data['total'], 4),
             'total_abs_fee': round(self.trade_data['equity_fee'][-1], 4) if self.trade_data['equity_fee'] else 0.0,
             'total_fee_per': round(self.trade_data['total_wfees_per'], 2),
+            'total_fut_rub': fut_rub,
+            'traded_lots': traded_lots,
             'count': self.trade_data['count'],
             'win_rate_wf': win_rate,
             'total_fee': round(self.trade_data['fees'], 4),
@@ -804,16 +828,18 @@ class CheckTETrader:
         equity_fee = np.array(self.trade_data['equity_fee'])
         return trades, equity, equity_fee, longs, shorts, closes
 
-
     def print_statistics(self):
         """Печать статистики по торгам."""
+        fut_rub = self._update_futures_result()
         td = self.trade_data
         print(f"\n=== СТАТИСТИКА ДЛЯ {self.symbol} ===")
         print(f"Прибыль ABC без комисии: {td['equity'][-1]:.2f}")
         print(f"Прибыль ABC c комиссией: {td['equity_fee'][-1]:.2f}")
+        print(f"Прибыль FUT (руб) c фикс. комиссией: {fut_rub:.2f}")
         print(f"Комисии: {td['fees']:.2f}")
         print(f"Прибыль PER c комиссией: {td['total_wfees_per']:.2f}")
         print(f"Всего сделок: {td['count']}")
+        print(f"Проторговано лотов: {td['traded_lots']:.2f}")
         print(f"Максимальная прибыль: {max(td['unclosed_fee']):.2f}")
         print(f"Максимальная просадка: {min(td['unclosed_fee']):.2f}")
         print(f"Открыто лонгов: {len(td['o_longs'])}")
@@ -822,6 +848,7 @@ class CheckTETrader:
         print(f"Стопов: {td['stops'][-1]}")
 
     def get_statistics(self):
+        fut_rub = self._update_futures_result()
         td = self.trade_data
         pick_profit = 0
         dropdown = 0
@@ -846,6 +873,8 @@ class CheckTETrader:
             'total': td['total'],
             'total_wfee': td['equity_fee'][-1],
             'twf_per': round(td['total_wfees_per'], 2),
+            'total_fut_rub': fut_rub,
+            'traded_lots': td['traded_lots'],
             'count': td['count'],
             'fees': td['fees'],
             'max_profit': max(td['unclosed_fee']),

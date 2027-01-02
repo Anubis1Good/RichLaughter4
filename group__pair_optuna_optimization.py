@@ -14,6 +14,7 @@ n_trials = 150
 bottom_limit = 20
 top_limit = 1000
 metric = 'total_wfee'  # Доступны также: 'eq_day', 'eq_day_per_pos', 'curve_composite', 'curve_lex'
+# metric = 'total_fut_rub' 
 
 if __name__ == '__main__':
     optimizer = PairOptimizatorOptuna(

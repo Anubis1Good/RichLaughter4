@@ -30,6 +30,7 @@ class CSTrader:
         debug_mode: bool = False,
         cscalp_client: Optional[CscalpClient] = None,
         cassandra_client: Optional[CassandraClient] = None,
+        is_futures: Optional[bool] = None
     ):
         self.base_url = base_url
         self._cscalp_client: Optional[CscalpClient] = cscalp_client
@@ -45,6 +46,13 @@ class CSTrader:
             self._init_debug_folders()
         # None - штатно по времени, -2 - только закрытие, -1 - закрыть всё принудительно
         self.force_mode: Optional[int] = None
+        has_fut_slot = any(('forts' in s.lower() or 'fut' in s.lower()) for s in group_cfg.keys())
+        self.is_futures = (
+            ('FUT' in str(profile_name).upper() or has_fut_slot)
+            if is_futures is None
+            else bool(is_futures)
+        )
+        self._paused_orders_cleared = False
 
         self.active_bots: Dict[Tuple[str, str], Dict[str, Any]] = {}
         slots_to_subscribe: Dict[str, List[str]] = {}
@@ -222,6 +230,10 @@ class CSTrader:
         chour = now.hour
         cminute = now.minute
 
+        # Дневной клиринг срочного рынка MOEX (14:00 - 14:05): пауза и снятие активных лимиток
+        if self.is_futures and chour == 14 and 0 <= cminute < 5:
+            return 0
+
         # Вечерний клиринг / аукцион MOEX (18:55 - 19:00): полностью ставим торговлю на паузу
         if chour == 18 and cminute >= 55:
             return 0
@@ -238,6 +250,7 @@ class CSTrader:
                     return -1
             return 1
         return 0
+
 
     def _get_pos_units_for_ticker(self, slot: str, ticker: str) -> int:
         sub_bot = self.active_bots.get((slot, ticker))
@@ -613,7 +626,15 @@ class CSTrader:
     def run_once(self):
         time_mode = self._check_time()
         if time_mode == 0:
+            if not self._paused_orders_cleared:
+                for (slot, ticker) in self.active_bots.keys():
+                    try:
+                        self._get_client(slot).sync_orders(slot, ticker, [])
+                    except Exception as err:
+                        self._log_error(slot, ticker, err)
+                self._paused_orders_cleared = True
             return
+        self._paused_orders_cleared = False
 
         for (slot, ticker), bot in self.active_bots.items():
             try:

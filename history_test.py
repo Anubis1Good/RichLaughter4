@@ -5,7 +5,7 @@ from strategies.helpTEs.debugTE import DebugAction,DebugMean
 from testing.test_constants import *
 
 
-PATH_DF = '_data_for_tests\data_stock_5m\AFLT_5_1796491052.parquet'
+# PATH_DF = '_data_for_tests\data_stock_5m\AFLT_5_1796491052.parquet'
 symbol = PATH_DF.split('\\')[-1].split('_')[0]
 # fee = 0.001
 # window = 60
@@ -44,9 +44,9 @@ cegt.print_statistics()
 
 cegt.plot_chart_and_sequtity()
 # cegt.ws.debug_data = []
-cegt.check_strategy_window()
-cegt.print_statistics()
-cegt.plot_chart_and_sequtity()
+# cegt.check_strategy_window()
+# cegt.print_statistics()
+# cegt.plot_chart_and_sequtity()
 # ef_window = cegt.trade_data['step_eq_fee']
 # eqf = cegt.trade_data['equity_fee']
 # print(eqf)

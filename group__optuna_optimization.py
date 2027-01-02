@@ -27,6 +27,7 @@ test_folder = '_data_for_tests/data_stock_5m'
 # metric = 'curve_composite'    
 # metric = 'curve_lex'    
 metric = 'total_fee_per'    
+# metric = 'total_fut_rub'    
 need_plot = True
 # need_plot = False
 
